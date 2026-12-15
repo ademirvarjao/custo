@@ -23,7 +23,12 @@ SKIPPED [3] tests/test_recalculo.py:88: Excel desktop licenciado indisponível o
 
 0.5.0 — milhares, moeda e reforma do consumo.
 Local: sem LibreOffice, Tk/display ou Excel licenciado; integrações puladas explicitamente.
-CI 49591595431: testes Python/LibreOffice aprovados, incluindo integração CBS/IBS e moeda.
-CI 49591595340: Linux compilado/CLI/interface aprovados; Windows identificou espaço insuficiente
-na grade compacta. Corrigido no commit b5afece; validação completa da correção no workflow posterior.
+CI 49595181491 — APROVADO (Windows e Linux): testes Python/LibreOffice, compilação,
+CLI real, abertura do aplicativo sem terminal, janela 800x600, seleção USD/BRL,
+preenchimento/salvamento pela interface e comparação com motor independente.
+Publicação dos dois executáveis e arquivos SHA256 concluída com sucesso.
+Release: https://github.com/ademirvarjao/custo/releases/tag/desktop-49595181491
+Código executável validado: 15278ba54756ebe5d7df6abbe1fdd7cb98105804.
+Excel desktop licenciado: testes opt-in não executados; compatibilidade não equivale
+à certificação de execução no Excel. Os testes reais de cálculo usaram LibreOffice.
 As planilhas são geradas sem caches e recalculadas ao abrir no Excel/LibreOffice.
