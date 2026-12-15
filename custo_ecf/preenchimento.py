@@ -17,10 +17,12 @@ from openpyxl import load_workbook
 from openpyxl.cell.cell import MergedCell
 from openpyxl.utils.cell import coordinate_from_string, column_index_from_string
 from .layout import ENT_DRE
+from .moedas import configuracao,formatar_numero,monetaria,para_brl
 
 
 def numero_brasileiro(texto):
-    s = str(texto).strip().replace('R$', '').replace('\xa0', '').replace(' ', '')
+    s = str(texto).strip().replace('\xa0',' ').strip()
+    s = re.sub(r'^(?:BRL|USD|EUR|GBP|R\$|US\$|\$|€|£)\s*','',s,flags=re.IGNORECASE).replace(' ','')
     if s.startswith('(') and s.endswith(')'):
         s = '-'+s[1:-1]
     if ',' in s:
@@ -50,6 +52,9 @@ class Preenchimento:
         if 'Parametros' not in self.wb or 'Regime' not in self.wb.defined_names:
             self.wb.close()
             raise ValueError('Este arquivo não é uma planilha do Custo ECF.')
+        self._indexar()
+
+    def _indexar(self):
         self.nomes_celulas = {}
         for nome, dn in self.wb.defined_names.items():
             if dn.type == 'RANGE':
@@ -61,8 +66,8 @@ class Preenchimento:
                     pass
         self.entradas = {}
         self.validacoes = {}
-        self.alteracoes = set()
-        self.visual_alterado = False
+        if not hasattr(self,'alteracoes'):self.alteracoes=set()
+        if not hasattr(self,'visual_alterado'):self.visual_alterado=False
         for ws in self.wb:
             cells = {c.coordinate for row in ws for c in row if not isinstance(c, MergedCell) and not c.protection.locked}
             if cells:
@@ -111,7 +116,7 @@ class Preenchimento:
             return 'data'
         if '%' in c.number_format:
             return 'percentual'
-        if 'R$' in c.number_format or isinstance(c.value, (float, int)):
+        if monetaria(c) or isinstance(c.value, (float, int)):
             return 'numero'
         return 'texto'
 
@@ -133,8 +138,12 @@ class Preenchimento:
         if isinstance(valor, (int, float)):
             if '%' in c.number_format:
                 return f'{valor*100:.4f}'.rstrip('0').rstrip('.').replace('.', ',')+'%'
-            # Não perde casas decimais se o usuário só entrar e sair do campo.
-            return format(valor, '.12g').replace('.', ',')
+            if monetaria(c):
+                _,taxa=configuracao(self.wb)
+                return formatar_numero(valor/taxa)
+            if c.number_format=='0':return formatar_numero(valor,0,False)
+            casas=6 if '0.000000' in c.number_format else 2
+            return formatar_numero(valor,casas)
         return str(valor)
 
     def converter(self, aba, endereco, texto):
@@ -142,7 +151,7 @@ class Preenchimento:
         s = str(texto).strip()
         tipo = self.tipo(aba, endereco)
         if not s:
-            if self.nomes_celulas.get((aba, endereco)) in ('Ano', 'Cotas', 'Mes_Ajuste', 'Inicio', 'Fim'):
+            if self.nomes_celulas.get((aba, endereco)) in ('Ano', 'Cotas', 'Mes_Ajuste', 'Inicio', 'Fim','Cambio_BRL'):
                 raise ValueError('Este parâmetro é obrigatório e não pode ficar vazio.')
             return None if tipo in ('texto', 'lista', 'data') or self._fisico(aba, endereco) else 0
         if s.startswith('='):
@@ -166,6 +175,8 @@ class Preenchimento:
             v = numero_brasileiro(s.removesuffix('%'))
             if tipo == 'percentual' and (s.endswith('%') or abs(v) > 1):
                 v /= 100
+            if monetaria(self.wb[aba][endereco]):
+                _,taxa=configuracao(self.wb);v=para_brl(v,taxa)
             for dv in self.validacoes.get(aba, {}).get(endereco, []):
                 if dv.type not in ('decimal', 'whole'):
                     continue
@@ -181,11 +192,15 @@ class Preenchimento:
                 a, b = limites[nome]
                 if not a <= v <= b or v != int(v):
                     raise ValueError(f'{nome}: informe um inteiro entre {a} e {b}.')
+            if nome=='Cambio_BRL' and v<=0:raise ValueError('O câmbio deve ser maior que zero.')
             return v
         return s
 
     @staticmethod
     def _fisico(aba, endereco):
+        if aba.startswith('Entradas_Reforma_'):
+            from .reforma import entrada
+            return coordinate_from_string(endereco)[1] in (entrada('CBS','debito_informado'),entrada('IBS','debito_informado'))
         if not aba.startswith('Entradas_Estoque_'):
             return False
         from .layout import entrada_estoque
@@ -244,6 +259,35 @@ class Preenchimento:
             self._atribuir(aba, destino, valor)
         return len(plano)
 
+    def escolher_moeda(self,codigo,taxa):
+        from .moedas import parametros,relatorio
+        parametros(self.wb,codigo,taxa)
+        novo='Relatorio_Moeda' not in self.wb
+        relatorio(self.wb)
+        if novo:
+            from .formatos import finalizar,polir
+            from .moedas import valor_nome
+            ws=self.wb['Relatorio_Moeda'];empresa=valor_nome(self.wb,'Empresa');ano=valor_nome(self.wb,'Ano')
+            finalizar(ws,empresa,ano);polir(ws,empresa,ano)
+        self.visual_alterado=True
+        self._indexar()
+
+    def preparar_reforma(self):
+        if 'Reforma_Modo' in self.wb.defined_names:
+            return
+        from .abas.reforma_consumo import gerar
+        from .config import Config
+        from .moedas import valor_nome
+        slugs=[s[len('Entradas_DRE_'):] for s in self.wb.sheetnames if s.startswith('Entradas_DRE_')]
+        antes=set(self.wb.sheetnames)
+        cfg=Config(ano=int(valor_nome(self.wb,'Ano')),empresa=valor_nome(self.wb,'Empresa'))
+        gerar(self.wb,cfg,dict(slugs=slugs),integracao=False)
+        from .formatos import finalizar,polir
+        for nome in set(self.wb.sheetnames)-antes:
+            finalizar(self.wb[nome],cfg.empresa,cfg.ano);polir(self.wb[nome],cfg.empresa,cfg.ano)
+        self.visual_alterado=True
+        self._indexar()
+
     def atualizar_visual(self):
         from .formatos import polir
         def valor(nome):
@@ -258,6 +302,7 @@ class Preenchimento:
             return None
         if assinatura(self.arquivo) != self.assinatura:
             raise RuntimeError('O arquivo foi alterado fora do editor. Salve uma cópia dos dados necessários e recarregue a planilha antes de continuar; não foi sobrescrito.')
+        configuracao(self.wb)
         from .interface import backup
         copia = backup(self.arquivo)
         from .formatos import identidade

@@ -6,7 +6,7 @@ from openpyxl.workbook.properties import CalcProperties
 from openpyxl.styles import Font
 from .formatos import finalizar
 from .layout import nome_aba
-MODULOS=('instrucoes','parametros','entradas_dre','entradas_estoque','custo_mensal','estoque','rateio_matriz','transferencias','dre','dre_consolidado','lancamentos_lalur','apuracao_irpj_csll','apuracao_estimativa_mensal','lalur_parte_b','recolhimento','conciliacao','painel','verificacoes')
+MODULOS=('instrucoes','parametros','reforma_consumo','entradas_dre','entradas_estoque','custo_mensal','estoque','rateio_matriz','transferencias','dre','dre_consolidado','lancamentos_lalur','apuracao_irpj_csll','apuracao_estimativa_mensal','lalur_parte_b','recolhimento','conciliacao','painel','verificacoes')
 def slugify(nome):return re.sub('[^A-Z0-9_]','_',unicodedata.normalize('NFKD',nome).encode('ascii','ignore').decode().upper()).strip('_')[:12]
 def criar(cfg,saida,exemplo=False):
     slugs=[slugify(e.nome) for e in cfg.estabelecimentos]
@@ -15,11 +15,18 @@ def criar(cfg,saida,exemplo=False):
     wb=Workbook();wb.remove(wb.active);wb.calculation=CalcProperties(calcId=0,calcMode='auto',fullCalcOnLoad=True,forceFullCalc=True,calcOnSave=True)
     ctx=dict(slugs=slugs,est_rows={},limpar=[],exemplo=exemplo)
     # Painel precede Verificacoes, que cria auxiliares de verificação no Painel.
-    for mod in MODULOS:importlib.import_module('.abas.'+mod,'custo_ecf').gerar(wb,cfg,ctx)
+    for mod in MODULOS:
+        if mod=='verificacoes':
+            from .moedas import relatorio
+            relatorio(wb)
+        importlib.import_module('.abas.'+mod,'custo_ecf').gerar(wb,cfg,ctx)
+        if mod=='parametros':
+            from .moedas import parametros
+            parametros(wb,cfg.moeda,cfg.cambio_brl)
     ordem=['Instrucoes','Parametros']
-    for base in ('Entradas_DRE','Entradas_Estoque','Custo_Mensal','Estoque','DRE'):ordem += [nome_aba(base,s) for s in slugs]
+    for base in ('Entradas_DRE','Entradas_Estoque','Entradas_Reforma','Custo_Mensal','Estoque','Reforma_Consumo','DRE'):ordem += [nome_aba(base,s) for s in slugs]
     if len(slugs)>1:ordem+=['Transferencias','Rateio_Matriz']
-    ordem+=['DRE_Consolidado','Lancamentos_LALUR','Apuracao_IRPJ_CSLL','Apuracao_Estimativa_Mensal','LALUR_Parte_B','Recolhimento','Conciliacao','Verificacoes','Painel']
+    ordem+=['DRE_Consolidado','Lancamentos_LALUR','Apuracao_IRPJ_CSLL','Apuracao_Estimativa_Mensal','LALUR_Parte_B','Recolhimento','Conciliacao','Relatorio_Moeda','Verificacoes','Painel']
     for i,nome in enumerate(ordem):wb.move_sheet(nome,offset=i-wb.sheetnames.index(nome))
     for ws in wb:
         finalizar(ws,cfg.empresa,cfg.ano)

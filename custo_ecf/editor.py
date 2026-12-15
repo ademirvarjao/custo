@@ -6,66 +6,85 @@ from .preenchimento import Preenchimento
 
 
 class Editor(ttk.Frame):
-    def __init__(self, parent, app):
-        super().__init__(parent, padding=10)
-        self.app = app
-        self.modelo = None
-        self.selecao = None
-        self.inicial = ''
-        self.aba = tk.StringVar()
-        self.caminho = tk.StringVar(value='Nenhuma planilha carregada')
-        self.resumo = tk.StringVar(value='Carregue uma planilha ou gere uma nova na primeira aba.')
-        self.campo_info = tk.StringVar(value='Selecione uma célula verde para preencher.')
-        self.valor = tk.StringVar()
-        self.filtro = tk.StringVar()
-        barra = ttk.Frame(self);barra.pack(fill='x')
-        self.botao_carregar = ttk.Button(barra, text='Carregar planilha…', command=self.escolher)
-        self.botao_carregar.pack(side='left')
-        self.botao_salvar = ttk.Button(barra, text='Salvar preenchimento', command=self.salvar)
-        self.botao_salvar.pack(side='left', padx=8)
-        self.botao_recarregar = ttk.Button(barra, text='Recarregar do arquivo', command=self.recarregar)
-        self.botao_recarregar.pack(side='left')
-        self.botao_visual = ttk.Button(barra, text='Atualizar apresentação', command=self.atualizar_visual)
-        self.botao_visual.pack(side='left', padx=8)
-        ttk.Label(self, textvariable=self.caminho, wraplength=1000).pack(anchor='w', pady=4)
-        linha = ttk.Frame(self);linha.pack(fill='x', pady=4)
-        ttk.Label(linha, text='Grupo de dados:').pack(side='left')
-        self.combo = ttk.Combobox(linha, textvariable=self.aba, state='readonly', width=42)
-        self.combo.pack(side='left', padx=6)
-        self.combo.bind('<<ComboboxSelected>>', lambda e: self.mostrar())
-        ttk.Label(linha, text='Filtrar rótulos:').pack(side='left', padx=(12, 4))
-        ttk.Entry(linha, textvariable=self.filtro, width=24).pack(side='left')
-        self.filtro.trace_add('write', lambda *a: self.mostrar())
-        grade = ttk.Frame(self);grade.pack(fill='both', expand=True)
-        grade.rowconfigure(0, weight=1);grade.columnconfigure(0, weight=1)
-        self.tree = ttk.Treeview(grade, show='tree headings', height=10, selectmode='browse')
-        self.tree.grid(row=0, column=0, sticky='nsew')
-        sv = ttk.Scrollbar(grade, orient='vertical', command=self.tree.yview)
-        sv.grid(row=0, column=1, sticky='ns')
-        sh = ttk.Scrollbar(grade, orient='horizontal', command=self.tree.xview)
-        sh.grid(row=1, column=0, sticky='ew')
-        self.tree.configure(yscrollcommand=sv.set, xscrollcommand=sh.set)
-        self.tree.tag_configure('entrada', background='#EDF5E9')
-        self.tree.tag_configure('alterada', background='#FFF1CB')
-        self.tree.tag_configure('cabecalho', background='#203957', foreground='white')
-        self.tree.bind('<ButtonRelease-1>', self.clicar)
-        self.tree.bind('<Double-1>', self.clicar)
-        self.tree.bind('<Control-v>', lambda e: self.colar())
-        ttk.Label(self, textvariable=self.campo_info, wraplength=1000).pack(anchor='w', pady=(7, 2))
-        controles = ttk.Frame(self);controles.pack(fill='x')
-        self.campo_container = ttk.Frame(controles);self.campo_container.pack(side='left', fill='x', expand=True)
-        self.campo = ttk.Entry(self.campo_container, textvariable=self.valor)
-        self.campo.pack(fill='x')
-        self.botao_aplicar = ttk.Button(controles, text='Aplicar valor', command=self.aplicar)
-        self.botao_aplicar.pack(side='left', padx=6)
-        self.botao_colar = ttk.Button(controles, text='Colar tabela', command=self.colar)
-        self.botao_colar.pack(side='left')
-        self.botao_padrao = ttk.Button(controles, text='Usar padrão de custo', command=self.padrao)
-        self.botao_padrao.pack(side='left', padx=(6, 0))
-        ttk.Label(self, text='Datas: dd/mm/aaaa • Valores: 1.234,56 • Percentuais: 60% ou 0,60 • Células calculadas não são alteradas.\nCole dados tabulados a partir de uma célula de entrada (Ctrl+V na grade ou botão Colar tabela).', wraplength=1050).pack(anchor='w', pady=4)
-        ttk.Label(self, textvariable=self.resumo).pack(anchor='w')
-        self.botoes = [self.botao_carregar, self.botao_salvar, self.botao_recarregar, self.botao_aplicar, self.botao_colar, self.botao_padrao, self.botao_visual]
+    def __init__(self,parent,app):
+        from .widgets import BarraResponsiva
+        super().__init__(parent,padding=8)
+        self.app=app;self.modelo=None;self.selecao=None;self.inicial=''
+        self.aba=tk.StringVar();self.caminho=tk.StringVar(value='Nenhuma planilha carregada')
+        self.resumo=tk.StringVar(value='Carregue ou gere uma planilha.')
+        self.campo_info=tk.StringVar(value='Selecione uma célula verde para preencher.')
+        self.valor=tk.StringVar();self.filtro=tk.StringVar()
+        self.columnconfigure(0,weight=1);self.rowconfigure(3,weight=1)
+        barra=BarraResponsiva(self);barra.grid(row=0,column=0,sticky='ew')
+        self.botoes=[]
+        for atributo,texto,comando in [('botao_carregar','Carregar…',self.escolher),('botao_salvar','Salvar preenchimento',self.salvar),('botao_recarregar','Recarregar',self.recarregar),('botao_visual','Atualizar apresentação',self.atualizar_visual),('botao_moeda','Moeda e câmbio…',self.abrir_moeda)]:
+            b=ttk.Button(barra,text=texto,command=comando);barra.adicionar(b);setattr(self,atributo,b);self.botoes.append(b)
+        self.rotulos=[]
+        pathlabel=ttk.Label(self,textvariable=self.caminho,wraplength=1000);pathlabel.grid(row=1,column=0,sticky='ew',pady=2);self.rotulos.append(pathlabel)
+        linha=ttk.Frame(self);linha.grid(row=2,column=0,sticky='ew',pady=3);linha.columnconfigure(1,weight=3);linha.columnconfigure(3,weight=1)
+        ttk.Label(linha,text='Grupo:').grid(row=0,column=0,sticky='w')
+        self.combo=ttk.Combobox(linha,textvariable=self.aba,state='readonly',width=26);self.combo.grid(row=0,column=1,sticky='ew',padx=5)
+        self.combo.bind('<<ComboboxSelected>>',lambda e:self.mostrar())
+        ttk.Label(linha,text='Filtrar:').grid(row=0,column=2,sticky='w')
+        ttk.Entry(linha,textvariable=self.filtro,width=14).grid(row=0,column=3,sticky='ew')
+        self.filtro.trace_add('write',lambda *a:self.mostrar())
+        grade=ttk.Frame(self);grade.grid(row=3,column=0,sticky='nsew')
+        grade.rowconfigure(0,weight=1);grade.columnconfigure(0,weight=1)
+        self.tree=ttk.Treeview(grade,show='tree headings',height=5,selectmode='browse');self.tree.grid(row=0,column=0,sticky='nsew')
+        sv=ttk.Scrollbar(grade,orient='vertical',command=self.tree.yview);sv.grid(row=0,column=1,sticky='ns')
+        sh=ttk.Scrollbar(grade,orient='horizontal',command=self.tree.xview);sh.grid(row=1,column=0,sticky='ew')
+        self.tree.configure(yscrollcommand=sv.set,xscrollcommand=sh.set)
+        self.tree.tag_configure('entrada',background='#EDF5E9');self.tree.tag_configure('alterada',background='#FFF1CB');self.tree.tag_configure('cabecalho',background='#203957',foreground='white')
+        self.tree.bind('<ButtonRelease-1>',self.clicar);self.tree.bind('<Double-1>',self.clicar);self.tree.bind('<Control-v>',lambda e:self.colar())
+        rotulo=ttk.Label(self,textvariable=self.campo_info,wraplength=1000);rotulo.grid(row=4,column=0,sticky='ew',pady=3);self.rotulos.append(rotulo)
+        controles=ttk.Frame(self);controles.grid(row=5,column=0,sticky='ew');controles.columnconfigure(0,weight=1)
+        self.campo_container=ttk.Frame(controles);self.campo_container.grid(row=0,column=0,sticky='ew')
+        self.campo=ttk.Entry(self.campo_container,textvariable=self.valor);self.campo.pack(fill='x')
+        self.botao_aplicar=ttk.Button(controles,text='Aplicar valor',command=self.aplicar);self.botao_aplicar.grid(row=0,column=1,padx=(6,0));self.botoes.append(self.botao_aplicar)
+        ferramentas=BarraResponsiva(self);ferramentas.grid(row=6,column=0,sticky='ew',pady=2)
+        for atributo,texto,comando in [('botao_colar','Colar tabela',self.colar),('botao_padrao','Padrão de custo',self.padrao),('botao_reforma','Preparar reforma…',self.preparar_reforma)]:
+            b=ttk.Button(ferramentas,text=texto,command=comando);ferramentas.adicionar(b);setattr(self,atributo,b);self.botoes.append(b)
+        dica=ttk.Label(self,text='Datas: dd/mm/aaaa • Percentuais: 60% • Moeda escolhida: veja resumo. Amarelo = não salvo.',wraplength=1000);dica.grid(row=7,column=0,sticky='ew');self.rotulos.append(dica)
+        resumo=ttk.Label(self,textvariable=self.resumo,wraplength=1000);resumo.grid(row=8,column=0,sticky='ew');self.rotulos.append(resumo)
+        self.bind('<Configure>',self.redimensionar)
         app.acoes.extend(self.botoes)
+
+    def redimensionar(self,event=None):
+        largura=max(200,self.winfo_width()-25)
+        for label in self.rotulos:label.configure(wraplength=largura)
+
+    def abrir_moeda(self):
+        if not self.modelo or self.app.ocupado or not self.aplicar():return
+        from .moedas import MOEDAS,configuracao,formatar_numero
+        codigo,taxa=configuracao(self.modelo.wb)
+        janela=tk.Toplevel(self);janela.title('Moeda de preenchimento e relatório');janela.transient(self.app.root)
+        janela.columnconfigure(1,weight=1);janela.minsize(480,240)
+        codigo_var=tk.StringVar(value=codigo);taxa_var=tk.StringVar(value=formatar_numero(taxa,6))
+        ttk.Label(janela,text='Moeda:').grid(row=0,column=0,padx=12,pady=12)
+        ttk.Combobox(janela,textvariable=codigo_var,values=list(MOEDAS),state='readonly').grid(row=0,column=1,sticky='ew',padx=12)
+        ttk.Label(janela,text='BRL por 1 unidade:').grid(row=1,column=0,padx=12,pady=8)
+        ttk.Entry(janela,textvariable=taxa_var).grid(row=1,column=1,sticky='ew',padx=12)
+        ttk.Label(janela,text='A apuração fiscal e os valores armazenados continuam em reais. A apresentação usa câmbio informado, sem cotação automática. Para BRL, use 1.',wraplength=440).grid(row=2,column=0,columnspan=2,padx=12,pady=10)
+        def aplicar():
+            try:
+                from .preenchimento import numero_brasileiro
+                self.modelo.escolher_moeda(codigo_var.get(),numero_brasileiro(taxa_var.get()))
+                self.selecao=None;self.valor.set('');self.inicial='';self.mostrar()
+                self.app.status.set('Moeda ajustada. Salve o preenchimento para persistir a escolha.');janela.destroy()
+            except Exception as exc:messagebox.showerror('Moeda/câmbio inválido',str(exc),parent=janela)
+        botao=ttk.Button(janela,text='Aplicar moeda',command=aplicar);botao.grid(row=3,column=0,columnspan=2,pady=10)
+        # Controles expostos para o autoteste nativo do binário.
+        self.dialogo_moeda=(janela,codigo_var,taxa_var,botao)
+
+    def preparar_reforma(self):
+        if not self.modelo or self.app.ocupado or not self.aplicar():return
+        if 'Reforma_Modo' in self.modelo.wb.defined_names:
+            self.aba.set(next(n for n in self.modelo.entradas if n.startswith('Entradas_Reforma_')));self.mostrar();return
+        if not messagebox.askyesno('Preparar reforma','Acrescentar controles gerenciais CBS/IBS/IS a este arquivo antigo? Dados e fórmulas originais serão preservados. A integração automática ficará desativada; para integrá-los, gere um novo modelo.',parent=self.app.root):return
+        try:
+            self.modelo.preparar_reforma();self.combo['values']=list(self.modelo.entradas);self.mostrar()
+            self.app.status.set('Controles informativos adicionados. Use Salvar preenchimento; será criado backup.')
+        except Exception as exc:self.app.exibir_erro(exc)
 
     def bloquear(self, ocupado):
         self.combo.configure(state='disabled' if ocupado else 'readonly')
@@ -153,7 +172,9 @@ class Editor(ttk.Frame):
 
     def atualizar_resumo(self):
         if self.modelo:
-            self.resumo.set(f'{len(self.modelo.entradas)} grupos disponíveis • {len(self.modelo.alteracoes)} células alteradas nesta sessão • Salvar cria backup automático.')
+            from .moedas import configuracao,formatar_numero
+            codigo,taxa=configuracao(self.modelo.wb)
+            self.resumo.set(f'Moeda: {codigo} • BRL/unidade: {formatar_numero(taxa,6)} • {len(self.modelo.alteracoes)} células alteradas • Base fiscal BRL • Backup ao salvar.')
 
     def clicar(self, event):
         if not self.modelo or self.app.ocupado:

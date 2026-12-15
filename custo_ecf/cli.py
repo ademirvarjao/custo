@@ -10,6 +10,11 @@ from .projeto import criar
 
 def limpar(arquivo):
     wb=load_workbook(arquivo)
+    opcionais=set()
+    for nome,dn in wb.defined_names.items():
+        if nome.startswith(('Entrada_Fisico','Entrada_Reforma_Debito')):
+            for aba,faixa in dn.destinations:
+                opcionais.update((aba,c.coordinate) for row in wb[aba][faixa] for c in row)
     for name,dn in wb.defined_names.items():
         if not name.startswith('Entrada_'):continue
         for sheet,coord in dn.destinations:
@@ -17,7 +22,7 @@ def limpar(arquivo):
                 for c in row:
                     # Datas, listas e inventário opcional precisam permanecer em branco.
                     vazio=name.startswith(('Entrada_Fisico','Entrada_Transferencias','Entrada_Lalur','Entrada_Parte_B'))
-                    c.value=None if vazio else 0
+                    c.value=None if vazio or (sheet,c.coordinate) in opcionais else 0
     wb.calculation.fullCalcOnLoad=True;wb.save(arquivo)
 
 def valor_nome(wb,nome):
@@ -79,6 +84,7 @@ def validar(arquivo, motor='auto'):
 def main(argv=None):
     p=argparse.ArgumentParser(description='Gera e confere custo mensal e apoio à ECF.');sub=p.add_subparsers(dest='comando',required=True)
     c=sub.add_parser('criar');c.add_argument('--ano',type=int,default=2026);c.add_argument('--empresa',required=True);c.add_argument('--cnpj',required=True);c.add_argument('--estabelecimentos',default='matriz');c.add_argument('--saida',required=True);c.add_argument('--exemplo',action='store_true');c.add_argument('--regime',choices=['Trimestral','Anual com estimativa mensal'],default='Trimestral')
+    c.add_argument('--moeda',choices=['BRL','USD','EUR','GBP'],default='BRL');c.add_argument('--cambio',type=float,default=1,help='Reais por unidade da moeda de apresentação; apuração fiscal continua em BRL.')
     c.add_argument('--recalcular',action='store_true',help='Recalcula e salva os resultados após criar.')
     c.add_argument('--motor',choices=['auto','excel','libreoffice'],default='auto',help='Auto prioriza Excel desktop no Windows.')
     for cmd in ('limpar','validar','sincronizar','recalcular'):
@@ -89,7 +95,7 @@ def main(argv=None):
         if args.comando=='criar':
             nomes=[n.strip() for n in args.estabelecimentos.split(',')]
             est=[Estabelecimento(n,args.cnpj if i==0 else '',tipo='Matriz' if i==0 else 'Filial') for i,n in enumerate(nomes)]
-            criar(Config(ano=args.ano,empresa=args.empresa,cnpj=args.cnpj,estabelecimentos=est,regime=args.regime),args.saida,args.exemplo);sincronizar(args.saida)
+            criar(Config(ano=args.ano,empresa=args.empresa,cnpj=args.cnpj,estabelecimentos=est,regime=args.regime,moeda=args.moeda,cambio_brl=args.cambio),args.saida,args.exemplo);sincronizar(args.saida)
             if args.recalcular:recalcular_arquivo(args.saida,args.motor)
             print('Criado:',args.saida)
         elif args.comando=='limpar':limpar(args.arquivo);print('Faixas de entrada limpas; parâmetros preservados.')

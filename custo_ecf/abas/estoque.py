@@ -17,8 +17,18 @@ def gerar(wb,cfg,ctx):
                     elif campo=='diferenca':
                         fis=ref(ent,entrada_estoque(s,'fisico'),c);f=f'IF(ISNUMBER({fis}),{R("final")}-{fis},0)'
                     else:f=ref(ent,entrada_estoque(s,campo),c)
+                    if campo=='final':
+                        from ..reforma import calculo
+                        for t in ('CBS','IBS'):f+='-'+ref(nome_aba('Reforma_Consumo',slug),calculo(t,('estoque_produtos','estoque_mercadorias','estoque_servicos')[s]),c)
                     ws.cell(r,c,'='+f)
                 somas(ws,r)
                 if campo=='inicial':ws.cell(r,14,f'=B{r}')
                 if campo in ('final','fisico'):ws.cell(r,14,f'=M{r}')
         definir(wb,f'Estoque_{slug}',ws.title,'$B$6:$N$55')
+
+        for s in range(3):
+            for i,t in enumerate(('CBS','IBS')):
+                r=60+s*2+i;ws.cell(r,1,f'{SEGMENTOS[s]} — crédito {t} deduzido do estoque')
+                from ..reforma import calculo
+                for c in COL_MESES:ws.cell(r,c,'='+ref(nome_aba('Reforma_Consumo',slug),calculo(t,('estoque_produtos','estoque_mercadorias','estoque_servicos')[s]),c))
+                somas(ws,r)

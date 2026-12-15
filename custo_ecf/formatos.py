@@ -56,7 +56,8 @@ def identidade(ws, empresa, ano):
     ws.oddHeader.center.font = 'Calibri,Bold'
     ws.oddFooter.left.text = 'Custo ECF • Apoio gerencial e fiscal'
     ws.oddFooter.right.text = 'Página &P de &N'
-    ws['A2'] = f'{empresa}  |  Ano-base {ano}  |  Valores em reais (R$)'
+    unidade='Equivalente na moeda indicada abaixo; base fiscal BRL' if ws.title=='Relatorio_Moeda' else 'Valores-base em reais (R$)'
+    ws['A2'] = f'{empresa}  |  Ano-base {ano}  |  {unidade}'
 
 
 def polir(ws, empresa, ano):
@@ -178,6 +179,8 @@ def polir(ws, empresa, ano):
 
     # Formatos semânticos: contagens/ano não são valores monetários.
     if ws.title == 'Parametros':
+        for row in ws:
+            if isinstance(row[0].value,int):row[0].number_format='0'
         for nome in ('Ano', 'Cotas', 'Mes_Ajuste', 'Meses_Trimestre', 'Total_Trimestres', 'Casas_Moeda', 'Dias_Semana', 'Dia_Base'):
             sheet, faixa = next(ws.parent.defined_names[nome].destinations)
             ws[faixa].number_format = '0'

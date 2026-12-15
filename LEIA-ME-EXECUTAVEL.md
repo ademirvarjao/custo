@@ -75,3 +75,33 @@ Novas planilhas têm títulos e identificação da empresa, cores por tipo de ab
 Para aplicar esse visual a uma planilha anterior, carregue-a no editor e clique em **Atualizar apresentação**. O aplicativo pede confirmação, cria backup e preserva dados e fórmulas. Esta opção também salva preenchimentos pendentes.
 
 Os limites continuam os do modelo: até 10 estabelecimentos definidos na criação, 200 registros por tabela de transferências/LALUR e as linhas reservadas de feriados/outros controles. Não há inserção de estabelecimentos novos em um arquivo já criado: gere o modelo com a lista completa no início. Renomear um estabelecimento no cadastro não renomeia os sufixos técnicos das abas; confira as origens/destinos das transferências já registradas se mudar um nome.
+
+## Versão 0.5 — milhares, moeda e preparação da reforma
+
+- Números no editor: `1.234.567,89`. Percentuais e datas continuam próprios;
+  selecionar/sair sem alterar preserva o valor original, sem arredondamento destrutivo.
+- Escolha BRL, USD, EUR ou GBP ao gerar ou em **Moeda e câmbio** no editor.
+  Informe quantos reais equivalem a uma unidade. Sem cotação online.
+  Os campos monetários do editor são equivalentes nessa moeda; **inclusive saldos e
+  limites monetários em Parâmetros**. Datas, ano, percentuais e câmbio não são convertidos.
+  Valores gravados, escrituração, limites e cálculo fiscal continuam em BRL.
+  A aba `Relatorio_Moeda` é uma DRE equivalente separada; não renomeia reais como dólares.
+  Trocar o câmbio não altera valores-base já armazenados. Salve para persistir a escolha.
+- Janela com grade expansível, formulários roláveis, barras de botões que quebram linha
+  e relatório recolhível. Use rolagem horizontal para todos os meses da grade.
+- Novos modelos incluem `Entradas_Reforma_*` e `Reforma_Consumo_*`: bases/alíquotas
+  efetivas informadas, débito opcional, créditos, estornos, saldo credor, pagamentos e IS.
+  Vazio no débito calcula base × alíquota; zero explícito prevalece. Créditos dependem
+  de elegibilidade e documentação; não há direito automático ou alíquota universal.
+- Padrão **Informativo**: não muda DRE/estoque/impostos. Para integrar deduções da
+  receita e créditos de estoque, selecione **Integrar valores informados** e confirme
+  revisão do contador em Parâmetros. Entradas originais precisam estar brutas desses
+  valores: não repita crédito/dedução já registrado. Conferir rateio e competência.
+- **Preparar reforma** em arquivo antigo acrescenta apenas controle informativo;
+  preserva fórmulas antigas e não habilita integração. Gere modelo novo para integrá-la.
+- Referência: teste em 2026; CBS/PIS-Cofins e IS a partir de 2027, exceções de IPI;
+  transição ICMS/ISS 2029–2032, modelo integral em 2033. O cronograma não aplica
+  reduções automaticamente nem apaga créditos legados. Não substitui documentos fiscais,
+  apuração assistida, split payment, obrigações acessórias ou revisão tributária.
+  Fonte: Receita Federal, “Entenda a Reforma Tributária do Consumo”, consulta 15/12/2026:
+  https://www.gov.br/receitafederal/pt-br/acesso-a-informacao/acoes-e-programas/programas-e-atividades/reforma-tributaria-do-consumo/entenda
