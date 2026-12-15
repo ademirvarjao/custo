@@ -12,6 +12,9 @@ import sys
 import tempfile
 
 MOTORES = ('auto', 'excel', 'libreoffice')
+
+def _sem_console():
+    return getattr(subprocess, 'CREATE_NO_WINDOW', 0) if sys.platform == 'win32' else 0
 def localizar_libreoffice():
     """Procura no PATH, em override explícito e nas instalações padrão."""
     override=os.environ.get('CUSTO_ECF_LIBREOFFICE')
@@ -124,14 +127,14 @@ def _excel(arquivo, destino):
         try:
             result = subprocess.run([_powershell(), '-NoLogo', '-NoProfile', '-NonInteractive',
                                      '-EncodedCommand', script], env=env, capture_output=True,
-                                    timeout=180)
+                                    timeout=180, creationflags=_sem_console())
         except subprocess.TimeoutExpired as exc:
             # Encerra apenas o PID da instância criada por este recálculo.
             # Nunca executa taskkill /IM EXCEL.EXE.
             if pidfile.is_file():
                 pid = pidfile.read_text().strip()
                 if pid.isdigit():
-                    subprocess.run(['taskkill', '/PID', pid, '/T', '/F'],capture_output=True,timeout=20)
+                    subprocess.run(['taskkill', '/PID', pid, '/T', '/F'],capture_output=True,timeout=20,creationflags=_sem_console())
             raise RuntimeError('Tempo excedido no Microsoft Excel. Verifique ativação, diálogos de primeira execução e permissões da sessão Windows.') from exc
         if result.returncode:
             mensagem = result.stderr.decode('utf-8', errors='replace')
@@ -145,7 +148,7 @@ def _libreoffice(arquivo, destino):
     with tempfile.TemporaryDirectory(prefix='custo-ecf-perfil-') as perfil:
         cmd = [exe, f'-env:UserInstallation={Path(perfil).as_uri()}', '--headless',
                '--convert-to', 'xlsx', '--outdir', str(destino.parent), str(arquivo)]
-        result = subprocess.run(cmd,capture_output=True,text=True,timeout=180)
+        result = subprocess.run(cmd,capture_output=True,text=True,timeout=180,creationflags=_sem_console())
         if result.returncode or not destino.exists():
             raise RuntimeError('Falha ao recalcular no LibreOffice: '+result.stdout+result.stderr)
 

@@ -3,11 +3,12 @@ platform linux -- Python 3.11.2, pytest-9.2.0, pluggy-1.7.0
 rootdir: /home/user/custo
 configfile: pyproject.toml
 testpaths: tests
-collected 48 items
+collected 55 items
 
-tests/test_executavel.py ..                                              [  4%]
-tests/test_motor.py ...............                                      [ 35%]
-tests/test_planilha.py .......ssssssssssss..                             [ 79%]
+tests/test_executavel.py ..                                              [  3%]
+tests/test_interface.py .......                                          [ 16%]
+tests/test_motor.py ...............                                      [ 43%]
+tests/test_planilha.py .......ssssssssssss..                             [ 81%]
 tests/test_recalculo.py .......sss                                       [100%]
 
 =========================== short test summary info ============================
@@ -15,10 +16,10 @@ SKIPPED [5] tests/test_planilha.py:75: LibreOffice headless não está instalado
 SKIPPED [4] tests/test_planilha.py:90: LibreOffice headless não está instalado no ambiente
 SKIPPED [3] tests/test_planilha.py:105: LibreOffice headless não está instalado no ambiente
 SKIPPED [3] tests/test_recalculo.py:88: Excel desktop licenciado indisponível ou teste opt-in não habilitado
-======================== 33 passed, 15 skipped in 9.98s ========================
+======================= 40 passed, 15 skipped in 12.61s ========================
 
-Notas da versão 0.2.0 (Excel prioritário):
-- Recálculo Microsoft Excel via COM: testes de contrato/mocks aprovados.
-- Excel real não foi executado neste ambiente Linux; requer Windows e licença.
-- LibreOffice também ausente localmente: testes de integração pulados localmente.
-- CI de publicação executa recálculo real com LibreOffice, não certifica Excel.
+Versão 0.3.0 — aplicativo gráfico:
+- Ambiente local sem display/Tk, LibreOffice ou Excel: não certifica GUI/recálculo real.
+- Workflow testa o EXE sem argumentos, dentro/fora da pasta do projeto,
+  botões reais, backups e relatórios em Windows e Linux (Xvfb), antes da release.
+- Excel nativo continua dependente de Windows com licença e teste opt-in.

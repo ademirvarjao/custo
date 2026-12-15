@@ -2,6 +2,16 @@
 
 Gera `.xlsx` sem macro, em português, com entradas por estabelecimento, custo por margem, estoque, DRE consolidada e apuração centralizada de IRPJ/CSLL. **Ferramenta de apoio gerencial: não substitui escrituração, inventário, revisão fiscal nem gera o arquivo digital da ECF.**
 
+## Aplicativo Windows por duplo clique — versão 0.3.0
+
+Baixe o ZIP da versão mais recente em **Releases**, extraia e abra **`custo-ecf.exe` com duplo clique**. Agora há interface gráfica: não é necessário PowerShell nem digitar código. A versão anterior era apenas CLI e encerrava sem argumentos; esse comportamento foi corrigido no lançador do aplicativo.
+
+A janela permite gerar planilhas, escolher arquivos, abrir no Excel, validar, recalcular, sincronizar regime e limpar entradas. Erros aparecem em diálogo e no relatório, com log técnico. Operações que modificam planilhas existentes criam backup automático; limpeza e substituição exigem confirmação. O recálculo roda em segundo plano, sem travar a janela.
+
+O executável inclui Python, Tk e dependências, não depende de arquivos do projeto nem da pasta atual e pode ficar na própria pasta do programa. Por padrão, grava planilhas na pasta pessoal/Documentos, não ao lado do EXE. Existe também **`custo-ecf-cli.exe`**, opcional, para automações; os comandos abaixo são destinados a essa CLI ou a `python -m custo_ecf`, não são necessários para uso gráfico.
+
+Para executar a interface a partir do código: instale o projeto e use `custo-ecf-gui` (o Python local precisa de Tk). Veja [LEIA-ME-EXECUTAVEL.md](LEIA-ME-EXECUTAVEL.md).
+
 ## Microsoft Excel como aplicativo principal
 
 A planilha `.xlsx` usa fórmulas compatíveis com **Microsoft Excel 2016+ desktop**, inclusive Microsoft 365, sem macros. O arquivo é gravado com cálculo automático, recálculo completo ao abrir e cálculo ao salvar. Não exige fórmulas traduzidas: o Excel apresenta as funções conforme o idioma instalado.
@@ -9,9 +19,9 @@ A planilha `.xlsx` usa fórmulas compatíveis com **Microsoft Excel 2016+ deskto
 No **Windows**, o modo padrão `--motor auto` prioriza o **Excel desktop instalado e ativado**, via automação COM em uma instância própria. Quando o Excel não está registrado, usa LibreOffice se disponível. Falhas de abertura/ativação do Excel são informadas sem troca silenciosa de aplicativo. Excel Online, visualizadores e Excel para macOS não oferecem essa integração COM; os arquivos continuam podendo ser abertos neles, mas a automação principal exige Windows desktop.
 
 ```powershell
-custo-ecf.exe criar --ano 2026 --empresa "Minha empresa" --cnpj "00.000.000/0000-00" --saida custo.xlsx --recalcular --motor excel
-custo-ecf.exe validar custo.xlsx --motor excel
-custo-ecf.exe recalcular custo.xlsx --motor excel
+custo-ecf-cli.exe criar --ano 2026 --empresa "Minha empresa" --cnpj "00.000.000/0000-00" --saida custo.xlsx --recalcular --motor excel
+custo-ecf-cli.exe validar custo.xlsx --motor excel
+custo-ecf-cli.exe recalcular custo.xlsx --motor excel
 ```
 
 - `criar --recalcular`: gera e salva também os resultados calculados, usando o motor escolhido.
@@ -83,6 +93,7 @@ A geração via openpyxl **não calcula fórmulas nem grava caches calculados**.
 
 ## Organização
 
+- `interface.py`, `teste_interface.py`: interface gráfica e autoteste do binário por widgets reais.
 - `config.py`: dataclasses dos parâmetros e estabelecimentos.
 - `layout.py`: coordenadas centrais de meses, segmentos, custo, estoque, DRE e apuração.
 - `abas/`: módulo por aba e funções comuns de fórmulas e nomes definidos.
@@ -113,7 +124,9 @@ Compilação local (no sistema operacional de destino):
 
 ```sh
 pip install -r requirements.txt -e . pyinstaller==6.19.0
-python -m PyInstaller --noconfirm --clean --onefile --name custo-ecf --collect-submodules custo_ecf executavel.py
-python scripts/testar_executavel.py dist/custo-ecf --com-libreoffice
-# Windows: dist/custo-ecf.exe
+python -m PyInstaller --noconfirm --clean --onefile --windowed --name custo-ecf --collect-submodules custo_ecf executavel.py
+python -m PyInstaller --noconfirm --clean --onefile --name custo-ecf-cli --collect-submodules custo_ecf executavel_cli.py
+python scripts/testar_interface.py dist/custo-ecf.exe --com-libreoffice
+python scripts/testar_executavel.py dist/custo-ecf-cli.exe --com-libreoffice
+# Linux: omita --windowed e a extensão .exe; teste de GUI exige display/Xvfb.
 ```
