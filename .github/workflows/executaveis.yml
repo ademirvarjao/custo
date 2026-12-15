@@ -1,5 +1,8 @@
 name: Publicar executáveis
 on:
+  push:
+    paths:
+      - .github/workflows/executaveis.yml
   workflow_dispatch:
 permissions:
   contents: read
