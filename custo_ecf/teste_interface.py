@@ -57,9 +57,12 @@ def main(argv=None):
                 assert app.ultimo_erro is None, app.ultimo_erro
                 assert saida.is_file() and app.editor.modelo
                 assert app.editor.modelo.wb['Entradas_DRE_MATRIZ']['B6'].value==50000
-                etapas.append('Planilha criada; editor aberto automaticamente')
-                if app.relatorio_visivel:app.alternar_relatorio()
-                root.geometry('800x600');root.update_idletasks()
+                if not getattr(app,'compacto_testado',False):
+                    etapas.append('Planilha criada; editor aberto automaticamente')
+                    if app.relatorio_visivel:app.alternar_relatorio()
+                    root.geometry('800x600');app.compacto_testado=True
+                    root.after(400,tick);return
+                root.update_idletasks()
                 assert app.editor.tree.winfo_height()>60, f'Grade pequena: {app.editor.tree.winfo_width()}x{app.editor.tree.winfo_height()}, editor {app.editor.winfo_width()}x{app.editor.winfo_height()}'
                 app.editor.botao_moeda.invoke()
                 janela,codigo,taxa,botao=app.editor.dialogo_moeda

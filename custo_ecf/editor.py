@@ -36,7 +36,7 @@ class Editor(ttk.Frame):
         self.tree.configure(yscrollcommand=sv.set,xscrollcommand=sh.set)
         self.tree.tag_configure('entrada',background='#EDF5E9');self.tree.tag_configure('alterada',background='#FFF1CB');self.tree.tag_configure('cabecalho',background='#203957',foreground='white')
         self.tree.bind('<ButtonRelease-1>',self.clicar);self.tree.bind('<Double-1>',self.clicar);self.tree.bind('<Control-v>',lambda e:self.colar())
-        rotulo=ttk.Label(self,textvariable=self.campo_info,wraplength=1000);rotulo.grid(row=4,column=0,sticky='ew',pady=3);self.rotulos.append(rotulo)
+        rotulo=ttk.Label(self,textvariable=self.campo_info,wraplength=1000);rotulo.grid(row=4,column=0,sticky='ew',pady=3);self.rotulos.append(rotulo);self.rotulo_campo=rotulo
         controles=ttk.Frame(self);controles.grid(row=5,column=0,sticky='ew');controles.columnconfigure(0,weight=1)
         self.campo_container=ttk.Frame(controles);self.campo_container.grid(row=0,column=0,sticky='ew')
         self.campo=ttk.Entry(self.campo_container,textvariable=self.valor);self.campo.pack(fill='x')
@@ -52,7 +52,7 @@ class Editor(ttk.Frame):
     def redimensionar(self,event=None):
         largura=max(200,self.winfo_width()-25)
         for label in self.rotulos:label.configure(wraplength=largura)
-        for label in (self.rotulo_caminho,self.rotulo_dica):
+        for label in (self.rotulo_caminho,self.rotulo_dica,self.rotulo_campo):
             if self.winfo_height()<500:label.grid_remove()
             else:label.grid()
 
