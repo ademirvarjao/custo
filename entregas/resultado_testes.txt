@@ -3,11 +3,13 @@ platform linux -- Python 3.11.2, pytest-9.2.0, pluggy-1.7.0
 rootdir: /home/user/custo
 configfile: pyproject.toml
 testpaths: tests
-collected 48 items
+collected 77 items
 
-tests/test_executavel.py ..                                              [  4%]
-tests/test_motor.py ...............                                      [ 35%]
-tests/test_planilha.py .......ssssssssssss..                             [ 79%]
+tests/test_executavel.py ..                                              [  2%]
+tests/test_interface.py ........                                         [ 12%]
+tests/test_motor.py ...............                                      [ 32%]
+tests/test_planilha.py .......ssssssssssss..                             [ 59%]
+tests/test_preenchimento.py .....................                        [ 87%]
 tests/test_recalculo.py .......sss                                       [100%]
 
 =========================== short test summary info ============================
@@ -15,10 +17,14 @@ SKIPPED [5] tests/test_planilha.py:75: LibreOffice headless não está instalado
 SKIPPED [4] tests/test_planilha.py:90: LibreOffice headless não está instalado no ambiente
 SKIPPED [3] tests/test_planilha.py:105: LibreOffice headless não está instalado no ambiente
 SKIPPED [3] tests/test_recalculo.py:88: Excel desktop licenciado indisponível ou teste opt-in não habilitado
-======================== 33 passed, 15 skipped in 9.98s ========================
+======================= 62 passed, 15 skipped in 51.44s ========================
 
-Notas da versão 0.2.0 (Excel prioritário):
-- Recálculo Microsoft Excel via COM: testes de contrato/mocks aprovados.
-- Excel real não foi executado neste ambiente Linux; requer Windows e licença.
-- LibreOffice também ausente localmente: testes de integração pulados localmente.
-- CI de publicação executa recálculo real com LibreOffice, não certifica Excel.
+Versão 0.4.0 — preenchimento completo e apresentação renovada:
+- Todas as entradas desbloqueadas estão disponíveis no editor.
+- Validações, datas, percentuais, colagem atômica, concorrência e preservação
+  de cálculos/proteções/gráficos testados em Python.
+- Corrigida colisão de nomes de backups na resolução do relógio do Windows;
+  nomes reservados exclusivamente, com teste de regressão de relógio congelado.
+- Local sem Tk/display, Excel e LibreOffice: integração nativa local pulada.
+- Workflow confere executáveis e preenchimento pelos botões, salvar e recalcular
+  com LibreOffice em Windows/Linux. Excel licenciado permanece teste opt-in.

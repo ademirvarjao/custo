@@ -8,3 +8,5 @@ __pycache__/
 *.egg-info/
 distribuicao/
 publicacao/
+
+testes-ci.xml

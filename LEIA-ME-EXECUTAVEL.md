@@ -1,55 +1,77 @@
-# Custo ECF — executável de linha de comando
+# Custo ECF — aplicativo com interface gráfica
 
-## Download e uso
+## Como abrir no Windows (sem PowerShell)
 
-Escolha **custo-ecf-windows-x64.zip** para Windows 10/11 de 64 bits, ou **custo-ecf-linux-x64.zip** para Linux x86-64 com glibc 2.35+ (Ubuntu 22.04 ou posterior). Extraia o ZIP antes de usar. O pacote já inclui Python e openpyxl; não é necessário instalar Python.
+1. Baixe **custo-ecf-windows-x64.zip** desta versão e use **Extrair tudo**.
+2. Dê **duplo clique em `custo-ecf.exe`**. Uma janela será aberta e permanecerá na tela.
+3. Na aba **Criar planilha**, informe empresa, CNPJ, ano, estabelecimentos e regime. Escolha onde salvar e clique em **Gerar planilha Excel**.
+4. Para testar sem dados reais, marque **Preencher dados fictícios de EXEMPLO** antes de gerar.
+5. Na aba **Trabalhar com uma planilha**, selecione o arquivo e use os botões **Abrir planilha**, **Validar**, **Recalcular e salvar**, **Sincronizar regime** ou **Limpar entradas**.
 
-Este é o programa de **linha de comando**, não uma interface gráfica. No Windows, abra PowerShell na pasta extraída e execute:
+**Não precisa instalar Python, digitar comandos nem abrir PowerShell.** O aplicativo já inclui Python, Tk e openpyxl. O arquivo `custo-ecf-cli.exe` é uma ferramenta opcional de console para automações; para uso normal, abra **custo-ecf.exe**.
 
-```powershell
-.\custo-ecf.exe --help
-.\custo-ecf.exe criar --ano 2026 --empresa "Minha empresa" --cnpj "00.000.000/0000-00" --estabelecimentos matriz --saida "custo-2026.xlsx"
-.\custo-ecf.exe criar --ano 2026 --empresa "EXEMPLO FICTÍCIO" --cnpj "00.000.000/0000-00" --estabelecimentos matriz,filial1,filial2 --saida "exemplo.xlsx" --exemplo
-.\custo-ecf.exe sincronizar "custo-2026.xlsx"
-.\custo-ecf.exe validar "custo-2026.xlsx"
-```
+Pode colocar o executável **dentro da pasta do projeto ou em uma pasta separada**. Ele não depende dos arquivos `.py` próximos nem do diretório atual. A pasta padrão para as planilhas fica em `Documentos\Custo ECF` (ou na pasta pessoal se Documentos não existir). Você também pode escolher outra pasta com permissão de gravação. Não é necessário executar como administrador. Não abra diretamente de dentro do ZIP.
 
-No Linux use `./custo-ecf` no lugar de `.\custo-ecf.exe`. Se necessário, execute `chmod +x custo-ecf` após extrair.
+## Uso e proteção dos arquivos
 
-Para limpar as entradas, **faça uma cópia primeiro**, pois este comando sobrescreve o arquivo:
+- **Gerar:** cria uma planilha em branco ou com EXEMPLO. Se o arquivo já existir, pede confirmação e faz backup antes de substituir.
+- **Abrir planilha:** abre o arquivo no aplicativo padrão de planilhas do Windows.
+- **Validar:** recalcula uma cópia temporária e mostra o relatório na janela; não modifica o original.
+- **Recalcular e salvar:** grava os resultados calculados na planilha original, depois de criar um backup.
+- **Sincronizar regime:** após mudar Regime em Parametros da planilha, ajusta a visibilidade das abas, preservando as entradas. Cria backup.
+- **Limpar entradas:** pede confirmação e cria backup antes de apagar apenas as faixas de entrada; preserva parâmetros e cadastros.
 
-```powershell
-.\custo-ecf.exe limpar "custo-2026.xlsx"
-```
+Feche o arquivo no Excel antes das operações que alteram a planilha. Backups ficam ao lado do arquivo, com nome `.backup-data-hora.xlsx`. Erros e resultados são exibidos na janela; o programa não deve desaparecer por erro de preenchimento ou arquivo indisponível. O registro técnico fica em `%LOCALAPPDATA%\CustoECF\logs\aplicativo.log`.
 
-## Microsoft Excel — aplicativo principal
+Durante um trabalho, os botões ficam desabilitados e o indicador de andamento permanece ativo. Aguarde terminar para fechar o aplicativo.
 
-`criar`, `limpar` e `sincronizar` não exigem Python, Excel ou LibreOffice instalados. **`validar` e `recalcular` priorizam Microsoft Excel desktop 2016+ instalado e ativado no Windows.** Não é necessário instalar LibreOffice se você já tem Excel. Excel Online não oferece essa automação. Se não houver Excel, o modo automático tenta LibreOffice. Nenhum dos dois aplicativos está incluído no executável.
+## Microsoft Excel como aplicativo principal
 
-Para exigir o Excel ou salvar os resultados calculados no arquivo:
+**Gerar, limpar e sincronizar não exigem Excel ou LibreOffice instalados.** Para **validar** ou **recalcular**, é necessário um aplicativo de cálculo:
 
-```powershell
-.\custo-ecf.exe validar "custo-2026.xlsx" --motor excel
-.\custo-ecf.exe recalcular "custo-2026.xlsx" --motor excel
-.\custo-ecf.exe criar --ano 2026 --empresa "Minha empresa" --cnpj "00.000.000/0000-00" --saida "custo-2026.xlsx" --recalcular --motor excel
-```
+- Padrão **Automático (Excel prioritário)**: usa Microsoft Excel desktop 2016+ instalado e ativado no Windows; se não estiver registrado, tenta LibreOffice.
+- **Microsoft Excel**: exige o Excel desktop. Excel Online não fornece a automação necessária.
+- **LibreOffice**: alternativa explícita, mesmo que o Excel esteja instalado.
 
-Feche o arquivo no Excel antes de `recalcular` e mantenha backup. `validar` não altera o original; `recalcular` atualiza o original após o sucesso. Para forçar a alternativa, use `--motor libreoffice`. `--motor auto` é o padrão, com prioridade para Excel. O programa usa uma instância própria e encerra somente essa instância.
+O programa automatiza o aplicativo escolhido sem pedir digitação de comandos. Nenhuma licença do Excel ou instalação do LibreOffice está incluída. Falhas de ativação/permissão são mostradas na janela; a execução não troca silenciosamente de aplicativo após falha do Excel. Os arquivos XLSX podem ser abertos normalmente no Excel para preenchimento e recálculo.
 
-Para LibreOffice no Windows, o programa procura a instalação padrão em `Program Files\LibreOffice\program` e também no PATH. Para instalação personalizada, configure:
+## Linux
 
-```powershell
-$env:CUSTO_ECF_LIBREOFFICE = "C:\caminho\LibreOffice\program\soffice.com"
-```
-
-No Linux, instale LibreOffice Calc pelo gerenciador de pacotes e deixe `libreoffice` no PATH. Os arquivos gerados precisam ser recalculados no Excel/LibreOffice para exibir resultados de fórmulas em leitores que usam caches.
+Use o pacote `custo-ecf-linux-x64.zip` em Linux x86-64 com glibc 2.35+ e sessão gráfica. Execute `custo-ecf` sem argumentos para abrir a interface. Dependendo do extrator, pode ser necessário marcar o arquivo como executável. Não é necessário instalar Python. LibreOffice é o motor de recálculo alternativo no Linux.
 
 ## Testes e segurança
 
-**O Excel nativo não está disponível nos runners públicos do GitHub; sua automação é testada por contrato/mocks, com teste real opt-in em máquina licenciada. A aprovação abaixo com LibreOffice não certifica a execução no Excel.**
+O workflow compila os programas nos sistemas de destino. Antes de publicar, testa:
 
-Cada binário desta publicação é compilado em seu sistema operacional e testado executando `criar`, `validar` com LibreOffice, `sincronizar` (inclusive regime anual), `recalcular` e `limpar`. O workflow também executa a suíte Python. Checksums SHA-256 acompanham os ZIPs.
+- abertura **sem argumentos**, janela visível e permanência aberta;
+- executável na **raiz do projeto** e em uma **pasta isolada**;
+- geração por botão, caminho com espaços/acentos, validação e recálculo real com LibreOffice;
+- sincronização, limpeza, backups e erros de entrada sem encerrar a janela;
+- comandos da CLI opcional.
 
-Os binários não têm assinatura digital de editor. O Windows pode exibir aviso do SmartScreen. Confira a origem e o checksum; não é necessário executar como administrador nem desativar o antivírus. Os testes validam os cenários implementados, não certificam conformidade fiscal ou todas as combinações possíveis de entradas.
+**Excel licenciado não está disponível nos runners públicos:** sua automação tem testes de contrato/mocks e teste nativo opt-in em máquina licenciada. Testes com LibreOffice não certificam Excel.
 
-Consulte `README-PROJETO.md` e a aba Instrucoes da planilha para as premissas fiscais. A revisão do contador continua obrigatória.
+Os executáveis não têm assinatura digital de editor. Confira origem e SHA-256; o Windows pode mostrar aviso do SmartScreen. Não desative o antivírus. A aprovação de testes não certifica conformidade fiscal: consulte as premissas no README e na aba Instrucoes e peça revisão ao contador.
+
+## Preencher todos os dados no aplicativo — versão 0.4.0
+
+Não é preciso digitar nas células pelo Excel. Após gerar, o aplicativo abre automaticamente a aba **Preencher dados**. Para arquivo já existente, clique em **Carregar planilha** nessa aba.
+
+1. Escolha o **Grupo de dados**: `Parametros`, entradas DRE/estoque de cada estabelecimento, `Lancamentos_LALUR`, `Transferencias`, `Rateio_Matriz`, `Recolhimento` ou os outros controles da Parte B.
+2. A grade apresenta **todas as entradas desbloqueadas do modelo**, inclusive feriados, CNPJs/UF, percentuais, créditos, inventário físico, retenções, pagamentos e Selic. Cabeçalhos e totais são somente leitura. Linhas verdes contêm entradas; linhas amarelas têm alterações da sessão ainda não salvas.
+3. Clique na célula, preencha o campo abaixo e clique em **Aplicar valor** ou pressione Enter. Campos com opções mostram uma lista suspensa. É possível filtrar rótulos para encontrar uma linha.
+4. Informe valores como `1.234,56`, datas como `31/01/2026` e percentuais como `60%`. O aplicativo também aceita `0,60` como 60%; para frações de percentual, use explicitamente `%` (por exemplo `0,60%`). Não digite fórmulas.
+5. Para voltar ao percentual de custo cadastrado para o estabelecimento, selecione o percentual mensal e use **Usar padrão de custo**.
+6. Para preencher vários meses/linhas de uma vez, copie uma tabela de valores separados por tabulações e use **Colar tabela**, a partir da primeira célula de entrada. A colagem é rejeitada por inteiro se houver valor inválido ou destino protegido; não altera parcialmente a grade.
+7. Clique em **Salvar preenchimento**. Os dados de todos os grupos são gravados juntos, com backup, preservando cálculos, gráficos e proteções. A mudança de regime e a opção CBS/IBS sincronizam a visibilidade das abas automaticamente ao salvar.
+8. Em **Conferir e operar**, use **Recalcular e salvar** e **Validar** para conferir os resultados. Microsoft Excel é prioritário no Windows; preencher e salvar não exigem aplicativo de planilha instalado.
+
+Se o arquivo for modificado por outro programa enquanto o editor está aberto, o aplicativo **não sobrescreve** essa alteração: informa o conflito para recarregar. Não edite a mesma planilha simultaneamente no Excel e no aplicativo. O fechamento e a troca de arquivo avisam sobre dados não salvos.
+
+### Apresentação renovada
+
+Novas planilhas têm títulos e identificação da empresa, cores por tipo de aba, cabeçalhos consistentes, totais destacados, gráficos com paleta coordenada, semáforo de conferências, formatos corretos para percentuais/contagens/ano e impressão configurada, sem linhas de grade na tela. O verde de entrada continua sendo `#C6E0B4`.
+
+Para aplicar esse visual a uma planilha anterior, carregue-a no editor e clique em **Atualizar apresentação**. O aplicativo pede confirmação, cria backup e preserva dados e fórmulas. Esta opção também salva preenchimentos pendentes.
+
+Os limites continuam os do modelo: até 10 estabelecimentos definidos na criação, 200 registros por tabela de transferências/LALUR e as linhas reservadas de feriados/outros controles. Não há inserção de estabelecimentos novos em um arquivo já criado: gere o modelo com a lista completa no início. Renomear um estabelecimento no cadastro não renomeia os sufixos técnicos das abas; confira as origens/destinos das transferências já registradas se mudar um nome.

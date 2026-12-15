@@ -52,5 +52,8 @@ def criar(cfg,saida,exemplo=False):
                             definir(wb,name,'Parametros',f'$B${r}');constantes[value]=name
                         token.value=constantes[value]
                 cell.value='='+''.join(t.value for t in tokens)
+    from .formatos import polir
+    for ws in wb:
+        polir(ws,cfg.empresa,cfg.ano)
     wb.save(saida)
     return wb

@@ -2,6 +2,26 @@
 
 Gera `.xlsx` sem macro, em português, com entradas por estabelecimento, custo por margem, estoque, DRE consolidada e apuração centralizada de IRPJ/CSLL. **Ferramenta de apoio gerencial: não substitui escrituração, inventário, revisão fiscal nem gera o arquivo digital da ECF.**
 
+## Aplicativo Windows por duplo clique — versão 0.4.0
+
+Baixe o ZIP da versão mais recente em **Releases**, extraia e abra **`custo-ecf.exe` com duplo clique**. Agora há interface gráfica: não é necessário PowerShell nem digitar código. A versão anterior era apenas CLI e encerrava sem argumentos; esse comportamento foi corrigido no lançador do aplicativo.
+
+A janela permite gerar planilhas, escolher arquivos, abrir no Excel, validar, recalcular, sincronizar regime e limpar entradas. Erros aparecem em diálogo e no relatório, com log técnico. Operações que modificam planilhas existentes criam backup automático; limpeza e substituição exigem confirmação. O recálculo roda em segundo plano, sem travar a janela.
+
+O executável inclui Python, Tk e dependências, não depende de arquivos do projeto nem da pasta atual e pode ficar na própria pasta do programa. Por padrão, grava planilhas na pasta pessoal/Documentos, não ao lado do EXE. Existe também **`custo-ecf-cli.exe`**, opcional, para automações; os comandos abaixo são destinados a essa CLI ou a `python -m custo_ecf`, não são necessários para uso gráfico.
+
+Para executar a interface a partir do código: instale o projeto e use `custo-ecf-gui` (o Python local precisa de Tk). Veja [LEIA-ME-EXECUTAVEL.md](LEIA-ME-EXECUTAVEL.md).
+
+### Preenchimento completo pelo executável
+
+Na aba **Preencher dados**, a grade oferece todas as células de entrada desbloqueadas do arquivo, organizadas por grupo/estabelecimento. Não é preciso alimentar a planilha no Excel. Inclui parâmetros e cadastros, dados mensais, créditos e inventários, lançamentos fiscais, transferências, rateio, retenções/pagamentos, feriados, Selic e controles livres da Parte B.
+
+Clique em uma célula, informe o valor e use **Aplicar valor**/Enter; depois **Salvar preenchimento**. Há listas suspensas, validação de tipos/intervalos, colagem tabulada atômica, percentuais padrão, backups e detecção de alterações externas. Cálculos e rótulos não podem ser sobrescritos. Mudanças de regime são sincronizadas ao salvar. Fechamento/troca de arquivo avisa sobre dados não salvos. Os limites de linhas e estabelecimentos do modelo permanecem os documentados abaixo.
+
+**Atualizar apresentação** aplica o novo visual a arquivos anteriores sem zerar entradas, mediante confirmação e backup. As novas planilhas já saem com identidade visual profissional, títulos/empresa, abas por cor, totais destacados, semáforos, gráficos coordenados e formatos semânticos (ano/contagens sem `R$`). As coordenadas e fórmulas do modelo são preservadas.
+
+`preenchimento.py` implementa a edição sem dependência de Tk/Excel; `editor.py` fornece a grade na interface. Testes verificam cobertura de todas as entradas, tipos, proteção, preservação de fórmulas, colagem sem alterações parciais, inventário em branco versus zero, conflitos e backups. O autoteste do binário preenche dados por controles reais e confere-os com o motor Python após recálculo com LibreOffice.
+
 ## Microsoft Excel como aplicativo principal
 
 A planilha `.xlsx` usa fórmulas compatíveis com **Microsoft Excel 2016+ desktop**, inclusive Microsoft 365, sem macros. O arquivo é gravado com cálculo automático, recálculo completo ao abrir e cálculo ao salvar. Não exige fórmulas traduzidas: o Excel apresenta as funções conforme o idioma instalado.
@@ -9,9 +29,9 @@ A planilha `.xlsx` usa fórmulas compatíveis com **Microsoft Excel 2016+ deskto
 No **Windows**, o modo padrão `--motor auto` prioriza o **Excel desktop instalado e ativado**, via automação COM em uma instância própria. Quando o Excel não está registrado, usa LibreOffice se disponível. Falhas de abertura/ativação do Excel são informadas sem troca silenciosa de aplicativo. Excel Online, visualizadores e Excel para macOS não oferecem essa integração COM; os arquivos continuam podendo ser abertos neles, mas a automação principal exige Windows desktop.
 
 ```powershell
-custo-ecf.exe criar --ano 2026 --empresa "Minha empresa" --cnpj "00.000.000/0000-00" --saida custo.xlsx --recalcular --motor excel
-custo-ecf.exe validar custo.xlsx --motor excel
-custo-ecf.exe recalcular custo.xlsx --motor excel
+custo-ecf-cli.exe criar --ano 2026 --empresa "Minha empresa" --cnpj "00.000.000/0000-00" --saida custo.xlsx --recalcular --motor excel
+custo-ecf-cli.exe validar custo.xlsx --motor excel
+custo-ecf-cli.exe recalcular custo.xlsx --motor excel
 ```
 
 - `criar --recalcular`: gera e salva também os resultados calculados, usando o motor escolhido.
@@ -48,14 +68,14 @@ Também há o executável `custo-ecf` após instalação. Para gerar no regime a
 
 ## Como preencher mês a mês
 
-1. Em **Parametros**, revise empresa, ano, CNPJs/UF, período de atividade, estoques iniciais por CNPJ, percentuais padrão, prejuízo fiscal e base negativa separados, retenções iniciais, alíquotas, feriados e regime. Os CNPJs das filiais ficam vazios para preenchimento; não são inventados.
-2. Nas células **verdes** de `Entradas_DRE_*`, digite receitas, cancelamentos, impostos, percentuais e demais custos. Use `60%`, não `60`. Informe despesas e receitas financeiras separadamente. Retenções e pagamentos efetivos ficam nas linhas 32–36. Não digite totais nas abas de cálculo.
-3. Preencha `Entradas_Estoque_*` por CNPJ e por segmento. Créditos tributários reduzem o estoque neste modelo: confirme o tratamento contábil aplicável. Ajuste de inventário admite sinal. **Inventário físico vazio não é inventário zero.**
+1. No aplicativo, abra **Preencher dados**, escolha o grupo **Parametros** e revise empresa, ano, CNPJs/UF, período de atividade, estoques iniciais por CNPJ, percentuais padrão, prejuízo fiscal e base negativa separados, retenções iniciais, alíquotas, feriados e regime. Os CNPJs das filiais ficam vazios para preenchimento; não são inventados.
+2. No editor, escolha o grupo `Entradas_DRE_*` de cada estabelecimento e digite receitas, cancelamentos, impostos, percentuais e demais custos. Use `60%`, não `60`. Informe despesas e receitas financeiras separadamente. Retenções e pagamentos efetivos ficam nas linhas 32–36. Não digite totais nas abas de cálculo.
+3. No editor, preencha `Entradas_Estoque_*` por CNPJ e por segmento. Créditos tributários reduzem o estoque neste modelo: confirme o tratamento contábil aplicável. Ajuste de inventário admite sinal. **Inventário físico vazio não é inventário zero.**
 4. Havendo filiais, registre cada transferência **uma única vez**, a custo contábil e sem margem, em `Transferencias`; não a repita como receita/compra nas entradas. O modelo registra e elimina receita/custo internos e conserva a movimentação de estoque. ICMS destacado é informativo: conferir créditos efetivos separadamente.
 5. `Rateio_Matriz` redistribui somente despesas administrativas **já lançadas** na matriz. Receita/custo para rateio usam valores gerenciais do estabelecimento, antes das eliminações. A soma do resultado não muda.
 6. Registre adições/exclusões na Parte A, com data, tributo e tipo. Confira conciliação, verificações e DRE consolidada antes da apuração. O piso de custo, divergências e retenções excedentes exigem revisão; o saldo de retenção excedente não é perdido.
 7. No anual, informe estimativas **efetivamente pagas**, não apenas calculadas. Suspensão usa pagamentos anteriores e retenções acumuladas; ajuste anual usa pagamentos do ano e Selic informada.
-8. Recalcule e salve preferencialmente no Microsoft Excel, ou use LibreOffice como alternativa. Execute `validar` para comparar com o motor Python.
+8. Clique em **Salvar preenchimento** e confira os resultados em **Conferir e operar**. Recalcule e salve preferencialmente no Microsoft Excel, ou use LibreOffice como alternativa. Execute `validar` para comparar com o motor Python.
 
 ## Troca de regime sem macro
 
@@ -83,6 +103,8 @@ A geração via openpyxl **não calcula fórmulas nem grava caches calculados**.
 
 ## Organização
 
+- `preenchimento.py`, `editor.py`: edição de todas as entradas pelo aplicativo, validações, colagem, backups e concorrência.
+- `interface.py`, `teste_interface.py`: interface gráfica e autoteste do binário por widgets reais.
 - `config.py`: dataclasses dos parâmetros e estabelecimentos.
 - `layout.py`: coordenadas centrais de meses, segmentos, custo, estoque, DRE e apuração.
 - `abas/`: módulo por aba e funções comuns de fórmulas e nomes definidos.
@@ -113,7 +135,9 @@ Compilação local (no sistema operacional de destino):
 
 ```sh
 pip install -r requirements.txt -e . pyinstaller==6.19.0
-python -m PyInstaller --noconfirm --clean --onefile --name custo-ecf --collect-submodules custo_ecf executavel.py
-python scripts/testar_executavel.py dist/custo-ecf --com-libreoffice
-# Windows: dist/custo-ecf.exe
+python -m PyInstaller --noconfirm --clean --onefile --windowed --name custo-ecf --collect-submodules custo_ecf executavel.py
+python -m PyInstaller --noconfirm --clean --onefile --name custo-ecf-cli --collect-submodules custo_ecf executavel_cli.py
+python scripts/testar_interface.py dist/custo-ecf.exe --com-libreoffice
+python scripts/testar_executavel.py dist/custo-ecf-cli.exe --com-libreoffice
+# Linux: omita --windowed e a extensão .exe; teste de GUI exige display/Xvfb.
 ```

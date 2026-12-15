@@ -5,7 +5,10 @@ on:
       - .github/workflows/executaveis.yml
       - custo_ecf/**
       - executavel.py
+      - executavel_cli.py
+      - scripts/testar_interface.py
       - scripts/testar_executavel.py
+      - scripts/testes_ci.py
       - LEIA-ME-EXECUTAVEL.md
   workflow_dispatch:
 permissions:
@@ -29,20 +32,43 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
+      - name: Instalar dependências de compilação
+        run: python -m pip install -r requirements.txt -e . pyinstaller==6.19.0
+      - name: Diagnóstico rápido Windows antes de instalar o aplicativo de cálculo
+        if: runner.os == 'Windows'
+        run: python scripts/testes_ci.py
       - name: Instalar LibreOffice no Linux
         if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y libreoffice-calc
+        run: sudo apt-get update && sudo apt-get install -y libreoffice-calc xvfb xauth
       - name: Instalar LibreOffice no Windows
         if: runner.os == 'Windows'
         run: choco install libreoffice-fresh --yes --no-progress --limit-output
-      - name: Instalar dependências de compilação
-        run: python -m pip install -r requirements.txt -e . pyinstaller==6.19.0
       - name: Executar testes Python
-        run: python -m pytest -v
-      - name: Compilar com dependências e módulos dinâmicos
-        run: python -m PyInstaller --noconfirm --clean --onefile --name custo-ecf --collect-submodules custo_ecf executavel.py
-      - name: Testar binário real (LibreOffice alternativo; Excel exige licença)
-        run: python scripts/testar_executavel.py dist/${{ matrix.binario }} --com-libreoffice
+        run: python scripts/testes_ci.py
+      - name: Compilar aplicativo gráfico Windows (sem console)
+        if: runner.os == 'Windows'
+        run: |
+          python -m PyInstaller --noconfirm --clean --onefile --windowed --name custo-ecf --collect-submodules custo_ecf executavel.py
+          python -m PyInstaller --noconfirm --clean --onefile --console --name custo-ecf-cli --collect-submodules custo_ecf executavel_cli.py
+      - name: Compilar aplicativo Linux
+        if: runner.os == 'Linux'
+        run: |
+          python -m PyInstaller --noconfirm --clean --onefile --name custo-ecf --collect-submodules custo_ecf executavel.py
+          python -m PyInstaller --noconfirm --clean --onefile --name custo-ecf-cli --collect-submodules custo_ecf executavel_cli.py
+      - name: Testar CLI real (LibreOffice alternativo; Excel exige licença)
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            python scripts/testar_executavel.py dist/custo-ecf-cli.exe --com-libreoffice
+          else
+            python scripts/testar_executavel.py dist/custo-ecf-cli --com-libreoffice
+          fi
+      - name: Testar duplo clique e operações na interface Windows
+        if: runner.os == 'Windows'
+        run: python scripts/testar_interface.py dist/custo-ecf.exe --com-libreoffice
+      - name: Testar interface Linux em display virtual
+        if: runner.os == 'Linux'
+        run: xvfb-run -a python scripts/testar_interface.py dist/custo-ecf --com-libreoffice
       - name: Empacotar distribuição e checksum
         shell: python
         env:
@@ -53,13 +79,15 @@ jobs:
           pacote=os.environ['PACOTE']; binario=os.environ['BINARIO']
           pasta=pathlib.Path('distribuicao')/pacote; pasta.mkdir(parents=True)
           shutil.copy2(pathlib.Path('dist')/binario,pasta/binario)
+          cli='custo-ecf-cli.exe' if binario.endswith('.exe') else 'custo-ecf-cli'
+          shutil.copy2(pathlib.Path('dist')/cli,pasta/cli)
           shutil.copy2('LEIA-ME-EXECUTAVEL.md',pasta/'LEIA-ME.md')
           shutil.copy2('README.md',pasta/'README-PROJETO.md')
           saida=pathlib.Path('publicacao'); saida.mkdir()
           with zipfile.ZipFile(saida/(pacote+'.zip'),'w',zipfile.ZIP_DEFLATED) as z:
               for arquivo in pasta.iterdir():
                   info=zipfile.ZipInfo.from_file(arquivo,arcname=pacote+'/'+arquivo.name)
-                  if arquivo.name==binario:info.external_attr=0o100755 << 16
+                  if arquivo.name in (binario,cli):info.external_attr=0o100755 << 16
                   with arquivo.open('rb') as f:z.writestr(info,f.read(),compress_type=zipfile.ZIP_DEFLATED)
           zip_path=saida/(pacote+'.zip')
           (saida/(pacote+'.zip.sha256')).write_text(hashlib.sha256(zip_path.read_bytes()).hexdigest()+'  '+zip_path.name+'\n')
@@ -83,4 +111,4 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "executaveis-${GITHUB_RUN_NUMBER}" publicacao/* --target "$GITHUB_SHA" --title "Custo ECF — executáveis Windows e Linux (${GITHUB_RUN_NUMBER})" --notes-file LEIA-ME-EXECUTAVEL.md
+          gh release create "desktop-${GITHUB_RUN_ID}" publicacao/* --target "$GITHUB_SHA" --title "Custo ECF — aplicativo gráfico Windows e Linux" --notes-file LEIA-ME-EXECUTAVEL.md
