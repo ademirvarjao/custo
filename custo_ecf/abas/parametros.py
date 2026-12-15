@@ -10,7 +10,7 @@ PARAMS = [
 ('Rateio_Incentivo','Critério de incentivo','Receita'),('Rateio_Impostos','Critério de impostos','Receita'),('Incentivo_Bruta','Incentivo compõe receita bruta','Sim'),('Base_Estimativa','Base da estimativa','Líquida de cancelamentos'),
 ('DARF_IRPJ','DARF IRPJ trimestral','2089'),('DARF_CSLL','DARF CSLL trimestral','2372'),('DARF_Estimativa_IRPJ','DARF estimativa IRPJ (confirmar)','2362'),('DARF_Estimativa_CSLL','DARF estimativa CSLL (confirmar)','2484'),
 ('Cotas','Número de cotas',1),('Minimo_Cota','Valor mínimo por cota',1000),('Minimo_Parcelar','Imposto mínimo para parcelar',2000),('Tolerancia','Tolerância de conciliação',.01),('Rateio_Central','Critério de rateio central','Receita'),('Selic_Ajuste','Selic do ajuste anual',0),('Mes_Ajuste','Mês de vencimento do ajuste anual',3),('CBS_IBS','Habilitar campos CBS/IBS','Não'),
-('Inicio','Início da atividade',None),('Fim','Encerramento do período',None),('Meses_Trimestre','Meses padrão do trimestre',3),('Total_Trimestres','Trimestres no ano',4),('Casas_Moeda','Casas monetárias',2),('Dias_Semana','Fim de semana WORKDAY',1),('Dia_Base','Dia-base vencimento',1)]
+('Inicio','Início da atividade',None),('Fim','Encerramento do período',None),('Meses_Trimestre','Meses padrão do trimestre',3),('Total_Trimestres','Trimestres no ano',4),('Casas_Moeda','Casas monetárias',2),('Dias_Semana','Código estrutural de fim de semana',1),('Dia_Base','Dia-base vencimento',1)]
 
 def gerar(wb,cfg,ctx):
     ws=nova(wb,'Parametros','Parâmetros e cadastros','livre'); ctx['param_rows']={}

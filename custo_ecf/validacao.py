@@ -23,7 +23,21 @@ def comparar(wb):
     if 'Transferencias' in wb:
         for row in wb['Transferencias'].iter_rows(min_row=6,max_row=205,values_only=True):
             if row[0] and hasattr(row[0],'year') and row[0].year==param('Ano'):transf.append(row)
+    from .reforma import entrada as re,calculo as rc,apurar_consumo
+    integrado=('Reforma_Ativa' in wb.defined_names and param('Reforma_Ativa')==1)
     for slug in slugs:
+        er='Entradas_Reforma_'+slug; cr='Reforma_Consumo_'+slug
+        if er in wb:
+            for trib in ('CBS','IBS'):
+                anterior=param(f'Reforma_Inicial_{trib}_{slug}') or 0
+                for col in COL_MESES:
+                    e=lambda campo:n(er,re(trib,campo),col)
+                    informado=wb[er].cell(re(trib,'debito_informado'),col).value
+                    debito=motor.moeda(max(0,(e('base')*e('aliquota') if informado is None else informado)+e('adicao')-e('reducao')))
+                    calc=apurar_consumo(debito,e('credito'),e('estorno'),anterior,e('pago'))
+                    check(cr,rc(trib,'debito'),col,debito)
+                    for campo,v in calc.items():check(cr,rc(trib,campo),col,v)
+                    anterior=calc['saldo_credito']
         ent=nome_aba('Entradas_DRE',slug);ee=nome_aba('Entradas_Estoque',slug);cm=nome_aba('Custo_Mensal',slug);es=nome_aba('Estoque',slug);dre=nome_aba('DRE',slug)
         saldo=[param(f'Inicial_{slug}_{s}') or 0 for s in range(3)];nome=param(f'Est_{slug}')
         for m,c in enumerate(COL_MESES):
@@ -32,7 +46,8 @@ def comparar(wb):
                 p=param(criterio)
                 pesos=[1,1,1] if p=='Igual' else [n('Parametros',49+s,col) for s in range(3)] if p=='Informado' else brutas
                 return motor.ratear(total,pesos)
-            incentivo=distribuir(n(ent,9,c),'Rateio_Incentivo',4);impostos=distribuir(n(ent,13,c),'Rateio_Impostos',5)
+            reforma_deducao=(n(er,re('CBS','deducao_receita'),c)+n(er,re('IBS','deducao_receita'),c)+n(er,40,c)) if integrado and er in wb else 0
+            incentivo=distribuir(n(ent,9,c),'Rateio_Incentivo',4);impostos=distribuir(n(ent,13,c)+reforma_deducao,'Rateio_Impostos',5)
             lucro=liquida=custototal=0
             for s in range(3):
                 cancel=n(ent,10+s,c);inc=incentivo[s] if param('Incentivo_Bruta')=='Sim' else 0
@@ -42,6 +57,9 @@ def comparar(wb):
                 valores={k:n(ee,entrada_estoque(s,k),c) for k in ENT_EST if k!='fisico'}
                 saida=sum((row[4] or 0) for row in transf if row[0].month==m+1 and row[1]==nome and row[3]==SEGMENTOS[s])
                 entrada=sum((row[4] or 0) for row in transf if row[0].month==m+1 and row[2]==nome and row[3]==SEGMENTOS[s])
+                campo=('estoque_produtos','estoque_mercadorias','estoque_servicos')[s]
+                valores['cbs']=n(er,re('CBS',campo),c) if integrado and er in wb else 0
+                valores['ibs']=n(er,re('IBS',campo),c) if integrado and er in wb else 0
                 saldo[s]=motor.estoque(saldo[s],baixa=calc['baixa'],transferencia_saida=saida,transferencia_entrada=entrada,**valores)
                 check(es,estoque(s,'final'),c,saldo[s]);check(es,estoque(s,'transferencia_saida'),c,saida);check(es,estoque(s,'transferencia_entrada'),c,entrada)
                 lucro+=calc['lucro'];liquida+=rl;custototal+=calc['total'];t[('cpv','cmv','csp')[s]]+=calc['total']
@@ -103,4 +121,9 @@ def comparar(wb):
             inc=min(sum(ret[2]),annual['normal']*param('Limite_Incentivo')) if j==0 else 0
             ajuste=motor.ajuste_anual(annual['bruto'],sum(ret[3+j]),acum_ret[j]+inc,param('Selic_Ajuste'))
             check('Apuracao_Estimativa_Mensal',53+j,14,ajuste['pagar']);check('Apuracao_Estimativa_Mensal',55+j,14,ajuste['compensar']);check('LALUR_Parte_B',9 if j==0 else 15,5,annual['saldo_final'])
+    if 'Relatorio_Moeda' in wb:
+        cambio=param('Cambio_BRL')
+        if isinstance(cambio,(int,float)) and cambio>0:
+            for row in DRE.values():
+                for col in range(2,19):check('Relatorio_Moeda',row,col,n('DRE_Consolidado',row,col)/cambio)
     return erros

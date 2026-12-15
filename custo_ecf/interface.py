@@ -79,7 +79,7 @@ class Resultado:
     pendencias: bool = False
 
 
-def gerar_planilha(empresa, cnpj, ano, estabelecimentos, regime, saida, exemplo=False):
+def gerar_planilha(empresa, cnpj, ano, estabelecimentos, regime, saida, exemplo=False, moeda='BRL', cambio=1):
     if not empresa.strip():
         raise ValueError('Informe o nome da empresa.')
     try:
@@ -92,7 +92,9 @@ def gerar_planilha(empresa, cnpj, ano, estabelecimentos, regime, saida, exemplo=
     if regime not in REGIMES:
         raise ValueError('Escolha um regime de apuração válido.')
     est = [Estabelecimento(n, cnpj if i == 0 else '', tipo='Matriz' if i == 0 else 'Filial') for i, n in enumerate(nomes)]
-    cfg = Config(ano=ano, empresa=empresa.strip(), cnpj=cnpj.strip(), estabelecimentos=est, regime=regime)
+    from .preenchimento import numero_brasileiro
+    taxa=numero_brasileiro(cambio) if isinstance(cambio,str) else cambio
+    cfg = Config(ano=ano, empresa=empresa.strip(), cnpj=cnpj.strip(), estabelecimentos=est, regime=regime, moeda=moeda, cambio_brl=taxa)
     saida = caminho_xlsx(saida)
     saida.parent.mkdir(parents=True, exist_ok=True)
     # Gera em arquivo intermediário: erro de cadastro não destrói arquivo anterior.
@@ -109,7 +111,7 @@ def gerar_planilha(empresa, cnpj, ano, estabelecimentos, regime, saida, exemplo=
     detalhes = f'Arquivo: {saida}\n'
     if copia:
         detalhes += f'Backup anterior: {copia}\n'
-    detalhes += 'Abra no Excel para preencher. Fórmulas serão recalculadas ao abrir.'
+    detalhes += 'Preencha no editor do aplicativo. Apuração fiscal em BRL; moeda escolhida é equivalente por câmbio informado.'
     return Resultado('Planilha criada com sucesso.', detalhes)
 
 
@@ -140,90 +142,118 @@ class Aplicativo:
         import tkinter as tk
         from tkinter import ttk
         from tkinter.scrolledtext import ScrolledText
-        self.root = root
-        self.notificar = notificar
-        self.logger, self.log_path = configurar_log()
-        self.fila = queue.Queue()
-        self.ocupado = False
-        self.ultimo_resultado = None
-        self.ultimo_erro = None
-        self.acoes = []
-        root.title(TITULO)
-        root.geometry('1160x900')
-        root.minsize(940, 760)
-        root.protocol('WM_DELETE_WINDOW', self.fechar)
-        root.report_callback_exception = self.erro_callback
-        estilo = ttk.Style(root)
-        estilo.configure('Titulo.TLabel', font=('Segoe UI', 19, 'bold'))
-        estilo.configure('TButton', padding=6)
-        container = ttk.Frame(root, padding=16)
-        container.pack(fill='both', expand=True)
-        ttk.Label(container, text='Custo ECF', style='Titulo.TLabel').pack(anchor='w')
-        ttk.Label(container, text='Crie, preencha e confira suas planilhas sem digitar comandos.').pack(anchor='w', pady=(0, 12))
-        abas = ttk.Notebook(container)
-        abas.pack(fill='both', expand=True)
-        self.abas = abas
-        nova = ttk.Frame(abas, padding=12)
-        existente = ttk.Frame(abas, padding=12)
-        abas.add(nova, text='Criar planilha')
+        from .widgets import BarraResponsiva,FormularioRolavel
+        from .moedas import MOEDAS
+        from .reforma import fase
+        self.root=root;self.notificar=notificar
+        self.logger,self.log_path=configurar_log()
+        self.fila=queue.Queue();self.ocupado=False
+        self.ultimo_resultado=self.ultimo_erro=None;self.acoes=[]
+        root.title(TITULO+' — 0.5.0')
+        root.geometry(f'{min(1220,max(780,root.winfo_screenwidth()-80))}x{min(900,max(560,root.winfo_screenheight()-100))}')
+        root.minsize(780,560)
+        root.protocol('WM_DELETE_WINDOW',self.fechar)
+        root.report_callback_exception=self.erro_callback
+        estilo=ttk.Style(root)
+        estilo.configure('Titulo.TLabel',font=('Segoe UI',19,'bold'))
+        estilo.configure('TButton',padding=(8,5));estilo.configure('Treeview',rowheight=26)
+        root.rowconfigure(0,weight=1);root.columnconfigure(0,weight=1)
+        container=ttk.Frame(root,padding=12);container.grid(row=0,column=0,sticky='nsew')
+        container.columnconfigure(0,weight=1);container.rowconfigure(2,weight=1)
+        self.container=container;self.rotulos_quebra=[]
+        topo=ttk.Frame(container);topo.grid(row=0,column=0,sticky='ew')
+        topo.columnconfigure(0,weight=1)
+        ttk.Label(topo,text='Custo ECF',style='Titulo.TLabel').grid(row=0,column=0,sticky='w')
+        self.botao_relatorio=ttk.Button(topo,text='Mostrar relatório',command=self.alternar_relatorio)
+        self.botao_relatorio.grid(row=0,column=1,sticky='e')
+        ttk.Label(container,text='Preenchimento completo • Valores com milhares • Base fiscal BRL').grid(row=1,column=0,sticky='w',pady=(0,8))
+        self.paineis=ttk.Panedwindow(container,orient='vertical');self.paineis.grid(row=2,column=0,sticky='nsew')
+        abas=ttk.Notebook(self.paineis);self.abas=abas;self.paineis.add(abas,weight=4)
+        form=FormularioRolavel(abas);nova=form.conteudo
+        abas.add(form,text='1. Criar planilha')
+        self.empresa=tk.StringVar();self.cnpj=tk.StringVar(value='00.000.000/0000-00')
+        self.ano=tk.StringVar(value=str(date.today().year));self.estabelecimentos=tk.StringVar(value='matriz')
+        self.regime=tk.StringVar(value=REGIMES[0]);self.exemplo=tk.BooleanVar(value=False)
+        self.moeda=tk.StringVar(value='BRL');self.cambio=tk.StringVar(value='1,000000')
+        self.saida=tk.StringVar(value=str(pasta_documentos()/f'custo-ecf-{self.ano.get()}.xlsx'))
+        self.arquivo=tk.StringVar();self.motor=tk.StringVar(value=next(iter(MOTORES)))
+        self.status=tk.StringVar(value='Pronto. Crie ou carregue uma planilha para preencher.')
         from .editor import Editor
-        self.editor = Editor(abas, self)
-        abas.add(self.editor, text='Preencher dados')
-        abas.add(existente, text='Conferir e operar')
-        self.empresa = tk.StringVar()
-        self.cnpj = tk.StringVar(value='00.000.000/0000-00')
-        self.ano = tk.StringVar(value=str(date.today().year))
-        self.estabelecimentos = tk.StringVar(value='matriz')
-        self.regime = tk.StringVar(value=REGIMES[0])
-        self.exemplo = tk.BooleanVar(value=False)
-        self.saida = tk.StringVar(value=str(pasta_documentos()/f'custo-ecf-{self.ano.get()}.xlsx'))
-        self.arquivo = tk.StringVar()
-        self.motor = tk.StringVar(value=next(iter(MOTORES)))
-        self.status = tk.StringVar(value='Pronto. Preencha os dados ou selecione uma planilha existente.')
-        def campo(frame, row, label, variavel):
-            ttk.Label(frame, text=label).grid(row=row, column=0, sticky='w', pady=4, padx=(0, 12))
-            entry = ttk.Entry(frame, textvariable=variavel)
-            entry.grid(row=row, column=1, sticky='ew', pady=4)
-            return entry
-        nova.columnconfigure(1, weight=1)
-        self.campo_empresa = campo(nova, 0, 'Empresa', self.empresa)
-        campo(nova, 1, 'CNPJ da matriz', self.cnpj)
-        campo(nova, 2, 'Ano-base', self.ano)
-        campo(nova, 3, 'Estabelecimentos (separados por vírgula)', self.estabelecimentos)
-        ttk.Label(nova, text='Regime de apuração').grid(row=4, column=0, sticky='w')
-        ttk.Combobox(nova, textvariable=self.regime, values=REGIMES, state='readonly').grid(row=4, column=1, sticky='ew', pady=4)
-        campo(nova, 5, 'Salvar planilha em', self.saida)
-        ttk.Button(nova, text='Escolher…', command=self.escolher_saida).grid(row=5, column=2, padx=(8, 0))
-        ttk.Checkbutton(nova, text='Preencher dados fictícios de EXEMPLO', variable=self.exemplo).grid(row=6, column=1, sticky='w', pady=6)
-        self.botao_gerar = ttk.Button(nova, text='Gerar planilha Excel', command=self.gerar)
-        self.botao_gerar.grid(row=7, column=1, sticky='w', pady=8)
-        self.acoes.append(self.botao_gerar)
-        existente.columnconfigure(1, weight=1)
-        campo(existente, 0, 'Arquivo .xlsx', self.arquivo)
-        ttk.Button(existente, text='Selecionar…', command=self.escolher_arquivo).grid(row=0, column=2, padx=(8, 0))
-        ttk.Label(existente, text='Aplicativo de recálculo').grid(row=1, column=0, sticky='w')
-        ttk.Combobox(existente, textvariable=self.motor, values=list(MOTORES), state='readonly').grid(row=1, column=1, sticky='ew', pady=6)
-        botoes = ttk.Frame(existente)
-        botoes.grid(row=2, column=0, columnspan=3, sticky='w', pady=12)
-        self.botoes_operacao = {}
-        for label, acao in [('Abrir planilha', 'abrir'), ('Validar', 'validar'), ('Recalcular e salvar', 'recalcular'), ('Sincronizar regime', 'sincronizar'), ('Limpar entradas…', 'limpar')]:
-            b = ttk.Button(botoes, text=label, command=lambda a=acao: self.executar(a))
-            b.pack(side='left', padx=(0, 6))
-            self.botoes_operacao[acao] = b
-            self.acoes.append(b)
-        ttk.Label(existente, text='Antes de limpar, sincronizar ou recalcular, será criado um backup automático.\nFeche o arquivo no Excel antes de modificar. Validar não altera o original.', wraplength=780).grid(row=3, column=0, columnspan=3, sticky='w')
-        ttk.Label(container, textvariable=self.status, wraplength=860).pack(anchor='w', pady=(14, 4))
-        self.progresso = ttk.Progressbar(container, mode='indeterminate')
-        self.progresso.pack(fill='x')
-        self.relatorio = ScrolledText(container, height=5, wrap='word', state='disabled')
-        self.relatorio.pack(fill='x', pady=8)
-        ttk.Label(container, text='Excel desktop é prioritário no Windows. Gerar não exige Excel; validar/recalcular exige Excel ou LibreOffice.\nFerramenta de apoio: revisão do contador obrigatória.', wraplength=860).pack(anchor='w')
-        self.campo_empresa.focus_set()
-        root.after(100, self.processar_fila)
-        self.logger.info('Interface iniciada; executável=%s; diretório atual=%s', sys.executable, Path.cwd())
-        # Sinal para o teste de abertura real por duplo clique (sem argumentos).
-        if os.environ.get('CUSTO_ECF_TESTE_PRONTO'):
-            root.after(300, self.sinalizar_pronto)
+        self.editor=Editor(abas,self);abas.add(self.editor,text='2. Preencher dados')
+        outro=FormularioRolavel(abas);existente=outro.conteudo;abas.add(outro,text='3. Conferir e operar')
+        def campo(frame,row,label,variavel):
+            ttk.Label(frame,text=label,wraplength=235).grid(row=row,column=0,sticky='w',pady=5,padx=(0,12))
+            e=ttk.Entry(frame,textvariable=variavel);e.grid(row=row,column=1,sticky='ew',pady=5);return e
+        nova.columnconfigure(1,weight=1)
+        self.campo_empresa=campo(nova,0,'Empresa',self.empresa)
+        campo(nova,1,'CNPJ da matriz',self.cnpj);campo(nova,2,'Ano-base',self.ano)
+        campo(nova,3,'Estabelecimentos separados por vírgula',self.estabelecimentos)
+        ttk.Label(nova,text='Regime de apuração').grid(row=4,column=0,sticky='w')
+        ttk.Combobox(nova,textvariable=self.regime,values=REGIMES,state='readonly').grid(row=4,column=1,sticky='ew',pady=5)
+        ttk.Label(nova,text='Moeda de preenchimento / relatório').grid(row=5,column=0,sticky='w')
+        ttk.Combobox(nova,textvariable=self.moeda,values=list(MOEDAS),state='readonly').grid(row=5,column=1,sticky='ew',pady=5)
+        self.campo_cambio=campo(nova,6,'Câmbio: BRL por 1 unidade da moeda',self.cambio)
+        self.moeda.trace_add('write',lambda *a:self.ajustar_moeda())
+        self.ajustar_moeda()
+        campo(nova,7,'Salvar planilha em',self.saida)
+        ttk.Button(nova,text='Escolher…',command=self.escolher_saida).grid(row=7,column=2,padx=6)
+        ttk.Checkbutton(nova,text='Dados fictícios de EXEMPLO',variable=self.exemplo).grid(row=8,column=1,sticky='w',pady=5)
+        self.botao_gerar=ttk.Button(nova,text='Gerar planilha',command=self.gerar);self.botao_gerar.grid(row=9,column=1,sticky='w',pady=7);self.acoes.append(self.botao_gerar)
+        self.fase_reforma=tk.StringVar(value=fase(int(self.ano.get())))
+        aviso=ttk.Label(nova,textvariable=self.fase_reforma,wraplength=600);aviso.grid(row=10,column=0,columnspan=3,sticky='ew',pady=7)
+        self.rotulos_quebra.append(aviso)
+        self._ano_nome=self.ano.get();self.ano.trace_add('write',lambda *a:self.ajustar_ano())
+        info=ttk.Label(nova,text='Moeda escolhida não altera os limites fiscais: dados e IRPJ/CSLL são armazenados em reais. Câmbio informado, sem cotação automática. Reforma: controle gerencial; integração somente após confirmação.',wraplength=600)
+        info.grid(row=11,column=0,columnspan=3,sticky='ew',pady=6);self.rotulos_quebra.append(info)
+        existente.columnconfigure(1,weight=1)
+        campo(existente,0,'Arquivo .xlsx',self.arquivo)
+        ttk.Button(existente,text='Selecionar…',command=self.escolher_arquivo).grid(row=0,column=2,padx=6)
+        ttk.Label(existente,text='Aplicativo de recálculo').grid(row=1,column=0,sticky='w')
+        ttk.Combobox(existente,textvariable=self.motor,values=list(MOTORES),state='readonly').grid(row=1,column=1,sticky='ew',pady=6)
+        botoes=BarraResponsiva(existente);botoes.grid(row=2,column=0,columnspan=3,sticky='ew',pady=10)
+        self.botoes_operacao={}
+        for label,acao in [('Abrir planilha','abrir'),('Validar','validar'),('Recalcular e salvar','recalcular'),('Sincronizar regime','sincronizar'),('Limpar entradas…','limpar')]:
+            b=ttk.Button(botoes,text=label,command=lambda a=acao:self.executar(a));botoes.adicionar(b)
+            self.botoes_operacao[acao]=b;self.acoes.append(b)
+        aviso=ttk.Label(existente,text='Antes de modificar, será criado backup automático. Feche o arquivo no Excel. Validar não altera o original. A moeda selecionada é uma apresentação equivalente; cálculos fiscais continuam em reais.',wraplength=600)
+        aviso.grid(row=3,column=0,columnspan=3,sticky='ew');self.rotulos_quebra.append(aviso)
+        self.painel_relatorio=ttk.Frame(self.paineis)
+        self.painel_relatorio.rowconfigure(0,weight=1);self.painel_relatorio.columnconfigure(0,weight=1)
+        self.relatorio=ScrolledText(self.painel_relatorio,height=5,wrap='word',state='disabled');self.relatorio.grid(row=0,column=0,sticky='nsew')
+        self.relatorio_visivel=False
+        statuslabel=ttk.Label(container,textvariable=self.status,wraplength=750);statuslabel.grid(row=3,column=0,sticky='ew',pady=(6,3));self.rotulos_quebra.append(statuslabel)
+        self.progresso=ttk.Progressbar(container,mode='indeterminate');self.progresso.grid(row=4,column=0,sticky='ew')
+        rodape=ttk.Label(container,text='Preencher/salvar não exige Excel. Validar/recalcular usa Excel desktop ou LibreOffice. Revisão contábil obrigatória.',wraplength=750)
+        rodape.grid(row=5,column=0,sticky='ew',pady=(5,0));self.rotulos_quebra.append(rodape)
+        container.bind('<Configure>',self.redimensionar)
+        self.campo_empresa.focus_set();root.after(100,self.processar_fila)
+        self.logger.info('Interface 0.5.0 iniciada; executável=%s; diretório=%s',sys.executable,Path.cwd())
+        if os.environ.get('CUSTO_ECF_TESTE_PRONTO'):root.after(300,self.sinalizar_pronto)
+
+    def ajustar_moeda(self):
+        if self.moeda.get()=='BRL':
+            self.cambio.set('1,000000');self.campo_cambio.configure(state='disabled')
+        else:self.campo_cambio.configure(state='normal')
+
+    def ajustar_ano(self):
+        from .reforma import fase
+        try:
+            ano=int(self.ano.get());self.fase_reforma.set(fase(ano))
+            anterior=str(pasta_documentos()/f'custo-ecf-{self._ano_nome}.xlsx')
+            if self.saida.get()==anterior:self.saida.set(str(pasta_documentos()/f'custo-ecf-{ano}.xlsx'))
+            self._ano_nome=str(ano)
+        except ValueError:self.fase_reforma.set('Informe um ano-base válido.')
+
+    def redimensionar(self,event=None):
+        largura=max(250,self.container.winfo_width()-55)
+        for rotulo in self.rotulos_quebra:rotulo.configure(wraplength=largura)
+
+    def alternar_relatorio(self):
+        if self.relatorio_visivel:
+            self.paineis.forget(self.painel_relatorio);self.botao_relatorio.configure(text='Mostrar relatório')
+        else:
+            self.paineis.add(self.painel_relatorio,weight=1);self.botao_relatorio.configure(text='Ocultar relatório')
+        self.relatorio_visivel=not self.relatorio_visivel
 
     def sinalizar_pronto(self):
         self.root.update_idletasks()
@@ -253,7 +283,7 @@ class Aplicativo:
             p = caminho_xlsx(self.saida.get())
             if p.exists() and not messagebox.askyesno('Substituir planilha?', 'Este arquivo já existe. Criar backup e substituir?', parent=self.root):
                 return
-            args = (self.empresa.get(), self.cnpj.get(), self.ano.get(), self.estabelecimentos.get(), self.regime.get(), p, self.exemplo.get())
+            args = (self.empresa.get(), self.cnpj.get(), self.ano.get(), self.estabelecimentos.get(), self.regime.get(), p, self.exemplo.get(), self.moeda.get(), self.cambio.get())
             self.arquivo.set(str(p))
             if self.editor.modelo and self.editor.modelo.arquivo == p and self.editor.pendente:
                 raise ValueError('Salve ou descarte o preenchimento pendente antes de substituir a planilha.')
@@ -334,6 +364,7 @@ class Aplicativo:
 
     def exibir_erro(self, exc):
         from tkinter import messagebox
+        if not self.relatorio_visivel:self.alternar_relatorio()
         self.ultimo_erro = str(exc)
         self.logger.error('%s', exc)
         self.status.set('Não foi possível concluir. Veja os detalhes abaixo.')

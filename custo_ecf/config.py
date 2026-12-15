@@ -15,6 +15,8 @@ class Config:
     cnpj: str = '00.000.000/0000-00'
     estabelecimentos: list[Estabelecimento] = field(default_factory=lambda: [Estabelecimento()])
     regime: str = 'Trimestral'
+    moeda: str = 'BRL'
+    cambio_brl: float = 1
     irpj: float = .15
     adicional: float = .10
     limite_mensal: float = 20000

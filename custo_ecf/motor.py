@@ -9,8 +9,8 @@ def ratear(total,pesos):
 def custo(receita,percentual,demais=0):
     estimado=receita*percentual; baixa=max(0,estimado-demais); total=baixa+demais
     return dict(estimado=estimado,baixa=baixa,total=total,lucro=receita-total,margem=dividir(receita-total,receita),piso=int(estimado<demais))
-def estoque(inicial,entradas,baixa,pis=0,cofins=0,icms=0,ipi=0,devolucao=0,icms_devolucao=0,reentrada=0,ajuste=0,transferencia_saida=0,transferencia_entrada=0):
-    return inicial+entradas-baixa-pis-cofins-icms-ipi-devolucao+icms_devolucao+reentrada+ajuste-transferencia_saida+transferencia_entrada
+def estoque(inicial,entradas,baixa,pis=0,cofins=0,icms=0,ipi=0,devolucao=0,icms_devolucao=0,reentrada=0,ajuste=0,transferencia_saida=0,transferencia_entrada=0,cbs=0,ibs=0):
+    return inicial+entradas-baixa-pis-cofins-icms-ipi-devolucao+icms_devolucao+reentrada+ajuste-transferencia_saida+transferencia_entrada-cbs-ibs
 
 def tributo(resultado,adicoes=0,exclusoes=0,saldo=0,retido=0,credito_anterior=0,incentivo=0,aliquota=.15,adicional=.10,limite_mensal=20000,meses=3,limite_comp=.30,limite_incentivo=.04):
     ajustado=resultado+adicoes-exclusoes; compensacao=min(max(0,ajustado)*limite_comp,saldo); base=max(0,ajustado-compensacao)

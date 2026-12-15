@@ -53,7 +53,8 @@ def gerar(wb,cfg,ctx):
             termos=[]
             for c in COL_MESES:
                 rateado='+'.join(ref(cm,custo(s,campo),c) for s in range(3))
-                termos.append(f'IF(ABS(({rateado})-{ref(en,row,c)})>Tolerancia,1,0)')
+                complemento='+'+ref(nome_aba('Reforma_Consumo',slug),30,c) if campo=='impostos' else ''
+                termos.append(f'IF(ABS(({rateado})-({ref(en,row,c)}{complemento}))>Tolerancia,1,0)')
             add(f'{slug} — total de {campo} integralmente rateado','+'.join(termos))
         for s in range(3):add(f'{slug} — estoque inicial não negativo {SEGMENTOS[s]}',f'IF(Inicial_{slug}_{s}<0,1,0)')
     add('Parte B — saldos negativos','COUNTIF(LALUR_Parte_B!B9:E9,"<0")+COUNTIF(LALUR_Parte_B!B15:E15,"<0")')
@@ -85,6 +86,19 @@ def gerar(wb,cfg,ctx):
         # Resultado não é afetado pelas transferências a custo nem pelo rateio.
         total='+'.join(ref(nome_aba('DRE',s),DRE['resultado'],c) for s in ctx['slugs'])
         add(f'Consolidação — resultado {MESES[c-2]}',f'IF(ABS(({total})-{ref("DRE_Consolidado",DRE["resultado"],c)})>Tolerancia,1,0)')
+    add('Moeda e câmbio válidos','IF(OR(Cambio_BRL<=0,AND(Moeda_Apresentacao="BRL",Cambio_BRL<>1)),1,0)')
+    add('Reforma — integração exige confirmação','IF(AND(Reforma_Modo="Integrar valores informados",OR(Reforma_Confirmada<>"Sim",Reforma_Integravel<>1)),1,0)')
+    from ..reforma import entrada as re,calculo as rc
+    for slug in ctx['slugs']:
+        er=nome_aba('Entradas_Reforma',slug)
+        for trib in ('CBS','IBS'):
+            for col in COL_MESES:
+                E=lambda k:ref(er,re(trib,k),col)
+                alocacao='+'.join(E(k) for k in ('estoque_produtos','estoque_mercadorias','estoque_servicos'))
+                add(f'{slug} / {trib} — crédito de estoque não excede crédito informado {MESES[col-2]}',f'IF(({alocacao})>{E("credito")}+Tolerancia,1,0)')
+                saldo=f'Reforma_Inicial_{trib}_{slug}' if col==2 else ref(nome_aba('Reforma_Consumo',slug),rc(trib,'saldo_credito'),col-1)
+                add(f'{slug} / {trib} — estorno não excede crédito disponível {MESES[col-2]}',f'IF({E("estorno")}>({saldo}+{E("credito")})+Tolerancia,1,0)')
+        add(f'{slug} — reforma: entradas não negativas',f'COUNTIF(\'{er}\'!B6:M40,"<0")')
     for sheet in list(wb):
         if sheet.title=='Verificacoes':continue
         if any(c.data_type=='f' for row in sheet for c in row):
