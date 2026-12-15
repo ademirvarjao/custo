@@ -56,7 +56,14 @@ def main():
                 cmd = [str(copia), '--teste-interface', str(teste)]
                 if args.com_libreoffice:
                     cmd.append('--com-libreoffice')
-                subprocess.run(cmd, cwd=cwd, check=True, timeout=300)
+                try:
+                    subprocess.run(cmd, cwd=cwd, check=True, timeout=300)
+                except subprocess.CalledProcessError:
+                    relatorio=teste/'resultado-interface.json'
+                    if relatorio.exists():
+                        mensagem=relatorio.read_text(encoding='utf-8')
+                        print('::error title=Falha na interface::'+mensagem.replace('%','%25').replace('\r','%0D').replace('\n','%0A'),flush=True)
+                    raise
                 dados = json.loads((teste/'resultado-interface.json').read_text(encoding='utf-8'))
                 assert not dados['falhas'], dados
                 print(f'Interface aprovada em {cwd}: '+str(dados['etapas']))
