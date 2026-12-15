@@ -140,8 +140,8 @@ class Aplicativo:
         self.ultimo_erro = None
         self.acoes = []
         root.title(TITULO)
-        root.geometry('940x780')
-        root.minsize(760, 660)
+        root.geometry('1160x900')
+        root.minsize(940, 760)
         root.protocol('WM_DELETE_WINDOW', self.fechar)
         root.report_callback_exception = self.erro_callback
         estilo = ttk.Style(root)
@@ -150,13 +150,17 @@ class Aplicativo:
         container = ttk.Frame(root, padding=16)
         container.pack(fill='both', expand=True)
         ttk.Label(container, text='Custo ECF', style='Titulo.TLabel').pack(anchor='w')
-        ttk.Label(container, text='Crie, abra e confira suas planilhas sem digitar comandos.').pack(anchor='w', pady=(0, 12))
+        ttk.Label(container, text='Crie, preencha e confira suas planilhas sem digitar comandos.').pack(anchor='w', pady=(0, 12))
         abas = ttk.Notebook(container)
-        abas.pack(fill='x')
+        abas.pack(fill='both', expand=True)
+        self.abas = abas
         nova = ttk.Frame(abas, padding=12)
         existente = ttk.Frame(abas, padding=12)
         abas.add(nova, text='Criar planilha')
-        abas.add(existente, text='Trabalhar com uma planilha')
+        from .editor import Editor
+        self.editor = Editor(abas, self)
+        abas.add(self.editor, text='Preencher dados')
+        abas.add(existente, text='Conferir e operar')
         self.empresa = tk.StringVar()
         self.cnpj = tk.StringVar(value='00.000.000/0000-00')
         self.ano = tk.StringVar(value=str(date.today().year))
@@ -202,8 +206,8 @@ class Aplicativo:
         ttk.Label(container, textvariable=self.status, wraplength=860).pack(anchor='w', pady=(14, 4))
         self.progresso = ttk.Progressbar(container, mode='indeterminate')
         self.progresso.pack(fill='x')
-        self.relatorio = ScrolledText(container, height=9, wrap='word', state='disabled')
-        self.relatorio.pack(fill='both', expand=True, pady=8)
+        self.relatorio = ScrolledText(container, height=5, wrap='word', state='disabled')
+        self.relatorio.pack(fill='x', pady=8)
         ttk.Label(container, text='Excel desktop é prioritário no Windows. Gerar não exige Excel; validar/recalcular exige Excel ou LibreOffice.\nFerramenta de apoio: revisão do contador obrigatória.', wraplength=860).pack(anchor='w')
         self.campo_empresa.focus_set()
         root.after(100, self.processar_fila)
@@ -242,7 +246,9 @@ class Aplicativo:
                 return
             args = (self.empresa.get(), self.cnpj.get(), self.ano.get(), self.estabelecimentos.get(), self.regime.get(), p, self.exemplo.get())
             self.arquivo.set(str(p))
-            self.iniciar(lambda: gerar_planilha(*args), 'Gerando planilha…')
+            if self.editor.modelo and self.editor.modelo.arquivo == p and self.editor.pendente:
+                raise ValueError('Salve ou descarte o preenchimento pendente antes de substituir a planilha.')
+            self.iniciar(lambda: gerar_planilha(*args), 'Gerando planilha…', depois=lambda: self.abrir_editor(p))
         except Exception as exc:
             self.exibir_erro(exc)
 
@@ -250,6 +256,8 @@ class Aplicativo:
         from tkinter import messagebox
         try:
             p = caminho_xlsx(self.arquivo.get(), existente=True)
+            if self.editor.modelo and self.editor.modelo.arquivo == p and self.editor.pendente:
+                raise ValueError('Há preenchimento não salvo. Clique em Salvar preenchimento antes de conferir ou operar.')
             if acao == 'abrir':
                 if sys.platform == 'win32':
                     os.startfile(str(p))
@@ -260,14 +268,20 @@ class Aplicativo:
             if acao == 'limpar' and not messagebox.askyesno('Limpar entradas?', 'Apagar somente as entradas desta planilha?\nSerá criado um backup antes da alteração.', parent=self.root):
                 return
             motor = MOTORES[self.motor.get()]
-            self.iniciar(lambda: operar(acao, p, motor), 'Executando operação… Aguarde.')
+            self.iniciar(lambda: operar(acao, p, motor), 'Executando operação… Aguarde.', depois=(lambda: self.editor.carregar(p, confirmar=False)) if acao != 'validar' and self.editor.modelo and self.editor.modelo.arquivo == p else None)
         except Exception as exc:
             self.exibir_erro(exc)
 
-    def iniciar(self, trabalho, mensagem):
+    def abrir_editor(self, arquivo):
+        self.editor.carregar(arquivo)
+        self.abas.select(self.editor)
+
+    def iniciar(self, trabalho, mensagem, depois=None):
         if self.ocupado:
             return
         self.ocupado = True
+        self.depois_trabalho = depois
+        self.editor.bloquear(True)
         self.ultimo_resultado = self.ultimo_erro = None
         for b in self.acoes:
             b.configure(state='disabled')
@@ -289,6 +303,7 @@ class Aplicativo:
             pass
         else:
             self.ocupado = False
+            self.editor.bloquear(False)
             self.progresso.stop()
             for b in self.acoes:
                 b.configure(state='normal')
@@ -298,6 +313,11 @@ class Aplicativo:
                 self.ultimo_resultado = resultado
                 self.status.set(resultado.mensagem)
                 self.escrever(resultado.mensagem+'\n'+resultado.detalhes)
+                if self.depois_trabalho:
+                    try:
+                        self.depois_trabalho()
+                    except Exception as exc:
+                        self.exibir_erro(exc)
                 if self.notificar:
                     aviso = messagebox.showwarning if resultado.pendencias else messagebox.showinfo
                     aviso('Custo ECF', resultado.mensagem, parent=self.root)
@@ -321,7 +341,9 @@ class Aplicativo:
         from tkinter import messagebox
         if self.ocupado:
             messagebox.showinfo('Operação em andamento', 'Aguarde a conclusão antes de fechar o programa.', parent=self.root)
-        else:
+        elif self.editor.confirmar_descarte():
+            if self.editor.modelo:
+                self.editor.modelo.fechar()
             self.root.destroy()
 
 

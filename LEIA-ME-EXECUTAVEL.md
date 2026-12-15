@@ -52,3 +52,26 @@ O workflow compila os programas nos sistemas de destino. Antes de publicar, test
 **Excel licenciado não está disponível nos runners públicos:** sua automação tem testes de contrato/mocks e teste nativo opt-in em máquina licenciada. Testes com LibreOffice não certificam Excel.
 
 Os executáveis não têm assinatura digital de editor. Confira origem e SHA-256; o Windows pode mostrar aviso do SmartScreen. Não desative o antivírus. A aprovação de testes não certifica conformidade fiscal: consulte as premissas no README e na aba Instrucoes e peça revisão ao contador.
+
+## Preencher todos os dados no aplicativo — versão 0.4.0
+
+Não é preciso digitar nas células pelo Excel. Após gerar, o aplicativo abre automaticamente a aba **Preencher dados**. Para arquivo já existente, clique em **Carregar planilha** nessa aba.
+
+1. Escolha o **Grupo de dados**: `Parametros`, entradas DRE/estoque de cada estabelecimento, `Lancamentos_LALUR`, `Transferencias`, `Rateio_Matriz`, `Recolhimento` ou os outros controles da Parte B.
+2. A grade apresenta **todas as entradas desbloqueadas do modelo**, inclusive feriados, CNPJs/UF, percentuais, créditos, inventário físico, retenções, pagamentos e Selic. Cabeçalhos e totais são somente leitura. Linhas verdes contêm entradas; linhas amarelas têm alterações da sessão ainda não salvas.
+3. Clique na célula, preencha o campo abaixo e clique em **Aplicar valor** ou pressione Enter. Campos com opções mostram uma lista suspensa. É possível filtrar rótulos para encontrar uma linha.
+4. Informe valores como `1.234,56`, datas como `31/01/2026` e percentuais como `60%`. O aplicativo também aceita `0,60` como 60%; para frações de percentual, use explicitamente `%` (por exemplo `0,60%`). Não digite fórmulas.
+5. Para voltar ao percentual de custo cadastrado para o estabelecimento, selecione o percentual mensal e use **Usar padrão de custo**.
+6. Para preencher vários meses/linhas de uma vez, copie uma tabela de valores separados por tabulações e use **Colar tabela**, a partir da primeira célula de entrada. A colagem é rejeitada por inteiro se houver valor inválido ou destino protegido; não altera parcialmente a grade.
+7. Clique em **Salvar preenchimento**. Os dados de todos os grupos são gravados juntos, com backup, preservando cálculos, gráficos e proteções. A mudança de regime e a opção CBS/IBS sincronizam a visibilidade das abas automaticamente ao salvar.
+8. Em **Conferir e operar**, use **Recalcular e salvar** e **Validar** para conferir os resultados. Microsoft Excel é prioritário no Windows; preencher e salvar não exigem aplicativo de planilha instalado.
+
+Se o arquivo for modificado por outro programa enquanto o editor está aberto, o aplicativo **não sobrescreve** essa alteração: informa o conflito para recarregar. Não edite a mesma planilha simultaneamente no Excel e no aplicativo. O fechamento e a troca de arquivo avisam sobre dados não salvos.
+
+### Apresentação renovada
+
+Novas planilhas têm títulos e identificação da empresa, cores por tipo de aba, cabeçalhos consistentes, totais destacados, gráficos com paleta coordenada, semáforo de conferências, formatos corretos para percentuais/contagens/ano e impressão configurada, sem linhas de grade na tela. O verde de entrada continua sendo `#C6E0B4`.
+
+Para aplicar esse visual a uma planilha anterior, carregue-a no editor e clique em **Atualizar apresentação**. O aplicativo pede confirmação, cria backup e preserva dados e fórmulas. Esta opção também salva preenchimentos pendentes.
+
+Os limites continuam os do modelo: até 10 estabelecimentos definidos na criação, 200 registros por tabela de transferências/LALUR e as linhas reservadas de feriados/outros controles. Não há inserção de estabelecimentos novos em um arquivo já criado: gere o modelo com a lista completa no início. Renomear um estabelecimento no cadastro não renomeia os sufixos técnicos das abas; confira as origens/destinos das transferências já registradas se mudar um nome.

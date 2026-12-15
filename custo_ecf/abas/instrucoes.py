@@ -21,10 +21,10 @@ def gerar(wb,cfg,ctx):
     ws=nova(wb,'Instrucoes','CUSTO E APOIO À ECF — '+('EXEMPLO FICTÍCIO' if ctx['exemplo'] else 'PLANILHA EM BRANCO'),'livre')
     ws['A3']='Resumo das verificações';ws['B3']='=Resumo_Verificacoes'
     textos=['Finalidade: apoio gerencial ao custo mensal e à apuração IRPJ/CSLL; revisão de profissional contábil obrigatória.',
-'1. Cadastre empresa, CNPJs, UF, datas, estoques iniciais, percentuais e saldos fiscais em Parametros.',
-'2. Mensalmente preencha Entradas_DRE e Entradas_Estoque por estabelecimento. Valores em reais; percentual como 60%, nunca 60.',
+'1. No executável, use Preencher dados > Parametros para empresa, CNPJs, UF, datas, estoques iniciais, percentuais e saldos fiscais. Não é necessário digitar no Excel.',
+'2. No editor do aplicativo, preencha Entradas_DRE e Entradas_Estoque de cada estabelecimento; use Aplicar valor e Salvar preenchimento. Valores: 1.234,56; percentual: 60%; datas: dd/mm/aaaa.',
 '3. Registre transferências apenas em Transferencias e ajustes fiscais em Lancamentos_LALUR. Entradas não são fatos fiscais automaticamente dedutíveis.',
-'4. Concilie inventário físico, revise Verificacoes, DRE_Consolidado e apuração do regime escolhido. Informe retenções, incentivos e pagamentos efetivos nas linhas 32–38 de Entradas_DRE.',
+'4. Salve o preenchimento no aplicativo. Em Conferir e operar, recalcule e valide. Concilie inventário físico, revise Verificacoes, DRE_Consolidado e apuração do regime escolhido. Informe retenções, incentivos e pagamentos efetivos nas linhas 32–38 de Entradas_DRE.',
 '5. Recalcule no Excel ou LibreOffice. O openpyxl grava fórmulas, não calcula resultados. validar prioriza Microsoft Excel desktop no Windows; LibreOffice é alternativa. Use --motor excel para exigir o Excel.',
 'Legenda: verde #C6E0B4 = entrada desbloqueada; branco = cálculo protegido; azul-escuro = título; vermelho = negativo.',
 'Limpar: apaga somente faixas nomeadas Entrada_*. Parâmetros e cadastros não são apagados. Inventários opcionais voltam a ficar em branco.',

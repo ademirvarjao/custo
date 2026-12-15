@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "custo-ecf"
-version = "0.3.0"
+version = "0.4.0"
 description = "Geração de planilha de custo gerencial e apoio à ECF"
 requires-python = ">=3.11"
 dependencies = ["openpyxl>=3.1.5,<4"]
