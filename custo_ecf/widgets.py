@@ -5,7 +5,7 @@ from tkinter import ttk
 
 class BarraResponsiva(ttk.Frame):
     def __init__(self,parent,**kw):
-        super().__init__(parent,**kw);self.itens=[];self._agendado=None
+        super().__init__(parent,**kw);self.itens=[];self.ocultos=set();self._agendado=None
         self.bind('<Configure>',self._configurar)
     def adicionar(self,widget):
         self.itens.append(widget);self.after_idle(self.organizar);return widget
@@ -16,6 +16,8 @@ class BarraResponsiva(ttk.Frame):
         self._agendado=None
         largura=max(self.winfo_width(),100);x=0;y=0;altura=0
         for item in self.itens:
+            if item in self.ocultos:
+                item.place_forget();continue
             w=item.winfo_reqwidth();h=item.winfo_reqheight()
             if x and x+w>largura:y+=altura+5;x=0;altura=0
             item.place(x=x,y=y,width=w,height=h)

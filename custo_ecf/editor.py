@@ -15,10 +15,13 @@ class Editor(ttk.Frame):
         self.campo_info=tk.StringVar(value='Selecione uma célula verde para preencher.')
         self.valor=tk.StringVar();self.filtro=tk.StringVar()
         self.columnconfigure(0,weight=1);self.rowconfigure(3,weight=1)
-        barra=BarraResponsiva(self);barra.grid(row=0,column=0,sticky='ew')
+        barra=BarraResponsiva(self);self.barra=barra;self.compacto=None;barra.grid(row=0,column=0,sticky='ew')
         self.botoes=[]
         for atributo,texto,comando in [('botao_carregar','Carregar…',self.escolher),('botao_salvar','Salvar preenchimento',self.salvar),('botao_recarregar','Recarregar',self.recarregar),('botao_visual','Atualizar apresentação',self.atualizar_visual),('botao_moeda','Moeda e câmbio…',self.abrir_moeda)]:
             b=ttk.Button(barra,text=texto,command=comando);barra.adicionar(b);setattr(self,atributo,b);self.botoes.append(b)
+        self.mais=ttk.Menubutton(barra,text='Mais…')
+        menu=tk.Menu(self.mais,tearoff=False);menu.add_command(label='Recarregar',command=self.recarregar);menu.add_command(label='Atualizar apresentação',command=self.atualizar_visual)
+        self.mais.configure(menu=menu);barra.adicionar(self.mais);barra.ocultos.add(self.mais);self.botoes.append(self.mais)
         self.rotulos=[]
         pathlabel=ttk.Label(self,textvariable=self.caminho,wraplength=1000);pathlabel.grid(row=1,column=0,sticky='ew',pady=2);self.rotulos.append(pathlabel);self.rotulo_caminho=pathlabel
         linha=ttk.Frame(self);linha.grid(row=2,column=0,sticky='ew',pady=3);linha.columnconfigure(1,weight=3);linha.columnconfigure(3,weight=1)
@@ -51,6 +54,11 @@ class Editor(ttk.Frame):
 
     def redimensionar(self,event=None):
         largura=max(200,self.winfo_width()-25)
+        compacto=self.winfo_height()<500
+        if compacto!=self.compacto:
+            self.compacto=compacto
+            self.barra.ocultos={self.botao_recarregar,self.botao_visual} if compacto else {self.mais}
+            self.barra.organizar()
         for label in self.rotulos:label.configure(wraplength=largura)
         for label in (self.rotulo_caminho,self.rotulo_dica,self.rotulo_campo):
             if self.winfo_height()<500:label.grid_remove()
