@@ -148,3 +148,15 @@ def test_atualizar_visual_preserva_dados_e_formulas(modelo):
     for (s,c),f in formulas.items():assert w[s][c].value==f
     assert not w['Painel'].sheet_view.showGridLines
     w.close()
+
+
+def test_concorrencia_durante_gravacao(modelo,monkeypatch):
+    import custo_ecf.cli as cli
+    m=modelo;m.definir('Entradas_DRE_MATRIZ','B6','100')
+    original_sync=cli.sincronizar
+    def modificar_durante_salvamento(p):
+        original_sync(p)
+        w=load_workbook(m.arquivo);w['Entradas_DRE_MATRIZ']['C6']=333;w.save(m.arquivo);w.close()
+    monkeypatch.setattr(cli,'sincronizar',modificar_durante_salvamento)
+    with pytest.raises(RuntimeError,match='durante a gravação'):m.salvar()
+    assert load_workbook(m.arquivo)['Entradas_DRE_MATRIZ']['C6'].value==333

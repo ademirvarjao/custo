@@ -126,9 +126,13 @@ class Editor(ttk.Frame):
         self.tree.delete(*self.tree.get_children())
         self.tree['columns'] = colunas
         self.tree.column('#0', width=45, stretch=False);self.tree.heading('#0', text='Linha')
+        mensal = ws['B4'].value in ('Jan', 'T1')
+        tabela = aba in ('Lancamentos_LALUR', 'Transferencias', 'Recolhimento')
         for c in colunas:
-            self.tree.heading(c, text=c)
-            self.tree.column(c, width=320 if c == 'A' else 125, stretch=False)
+            coluna = ws[f'{c}4'].column
+            titulo = ws.cell(4 if mensal else 5, coluna).value if mensal or tabela else c
+            self.tree.heading(c, text=str(titulo or c))
+            self.tree.column(c, width=320 if c == 'A' and not tabela else 170 if tabela else 125, stretch=False)
         rows = {ws[c].row for c in self.modelo.entradas[aba]}
         for r in list(rows):
             if r > 4 and r-1 not in rows and any(ws.cell(r-1, c).value is not None for c in range(1, ws.max_column+1)):
@@ -182,7 +186,9 @@ class Editor(ttk.Frame):
                 self.campo.selection_range(0, 'end')
             c = self.modelo.wb[aba][endereco]
             rotulo = str(self.modelo.wb[aba].cell(c.row, 1).value or '')
-            periodo = str(self.modelo.wb[aba].cell(4, c.column).value or '')
+            periodo = str(self.tree.heading(self.tree['columns'][c.column-1], 'text'))
+            if periodo == c.column_letter:
+                periodo = str(self.modelo.wb[aba].cell(4, c.column).value or '')
             self.campo_info.set(f'{rotulo} • {periodo} • {aba} / {endereco} • Tipo: {self.modelo.tipo(aba, endereco)}. Use Aplicar valor ou Enter.')
             return True
         except Exception as exc:

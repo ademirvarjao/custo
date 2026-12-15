@@ -276,6 +276,8 @@ class Preenchimento:
             novo = Path(temp)/self.arquivo.name
             self.wb.save(novo)
             sincronizar(novo)
+            if assinatura(self.arquivo) != self.assinatura:
+                raise RuntimeError('O arquivo foi alterado fora do editor durante a gravação. Não foi sobrescrito; recarregue antes de continuar.')
             os.replace(novo, self.arquivo)
         self.assinatura = assinatura(self.arquivo)
         self.alteracoes.clear()
