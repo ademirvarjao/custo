@@ -1,4 +1,5 @@
 import argparse
+import os
 import shutil
 import subprocess
 import tempfile
@@ -37,20 +38,29 @@ def sincronizar(arquivo):
             ws.row_dimensions[38].hidden=valor_nome(wb,'CBS_IBS')!='Sim'
     wb.save(arquivo)
 
-def recalcular(arquivo,destino):
-    exe=shutil.which('libreoffice') or shutil.which('soffice')
-    if not exe:raise RuntimeError('LibreOffice não encontrado. Instale o LibreOffice Calc e adicione libreoffice/soffice ao PATH. Validação de resultados NÃO executada.')
-    with tempfile.TemporaryDirectory(prefix='custo-ecf-perfil-') as perfil:
-        cmd=[exe,f'-env:UserInstallation={Path(perfil).as_uri()}','--headless','--convert-to','xlsx','--outdir',str(destino),str(Path(arquivo).resolve())]
-        result=subprocess.run(cmd,capture_output=True,text=True,timeout=180)
-        target=Path(destino)/Path(arquivo).name
-        if result.returncode or not target.exists():raise RuntimeError('Falha ao recalcular no LibreOffice: '+result.stdout+result.stderr)
-        return target
+# Reexportados para compatibilidade com integrações existentes.
+from .recalculo import localizar_libreoffice, recalcular, selecionar_motor
 
-def validar(arquivo):
+def recalcular_arquivo(arquivo, motor='auto'):
+    """Atualiza caches do original apenas após recálculo bem-sucedido da cópia."""
+    with tempfile.TemporaryDirectory(prefix='custo-ecf-recalcular-') as tmp:
+        calculado=recalcular(arquivo,tmp,motor=motor)
+        # Cópia no mesmo volume permite substituição atômica; nunca salva via
+        # openpyxl depois do recálculo, pois isso descartaria os caches.
+        destino=Path(arquivo).resolve()
+        with tempfile.NamedTemporaryFile(dir=destino.parent,suffix='.xlsx',delete=False) as f:
+            intermediario=Path(f.name)
+        try:
+            shutil.copy2(calculado,intermediario)
+            os.replace(intermediario,destino)
+        finally:
+            intermediario.unlink(missing_ok=True)
+
+def validar(arquivo, motor='auto'):
     from .validacao import comparar
     with tempfile.TemporaryDirectory(prefix='custo-ecf-validar-') as tmp:
-        calculado=recalcular(arquivo,tmp);wb=load_workbook(calculado,data_only=True)
+        print('Aplicativo de recálculo: '+selecionar_motor(motor))
+        calculado=recalcular(arquivo,tmp,motor=motor);wb=load_workbook(calculado,data_only=True)
         erros=[]
         for ws in wb:
             for row in ws:
@@ -69,14 +79,21 @@ def validar(arquivo):
 def main(argv=None):
     p=argparse.ArgumentParser(description='Gera e confere custo mensal e apoio à ECF.');sub=p.add_subparsers(dest='comando',required=True)
     c=sub.add_parser('criar');c.add_argument('--ano',type=int,default=2026);c.add_argument('--empresa',required=True);c.add_argument('--cnpj',required=True);c.add_argument('--estabelecimentos',default='matriz');c.add_argument('--saida',required=True);c.add_argument('--exemplo',action='store_true');c.add_argument('--regime',choices=['Trimestral','Anual com estimativa mensal'],default='Trimestral')
-    for cmd in ('limpar','validar','sincronizar'):s=sub.add_parser(cmd);s.add_argument('arquivo')
+    c.add_argument('--recalcular',action='store_true',help='Recalcula e salva os resultados após criar.')
+    c.add_argument('--motor',choices=['auto','excel','libreoffice'],default='auto',help='Auto prioriza Excel desktop no Windows.')
+    for cmd in ('limpar','validar','sincronizar','recalcular'):
+        s=sub.add_parser(cmd);s.add_argument('arquivo')
+        if cmd in ('validar','recalcular'):s.add_argument('--motor',choices=['auto','excel','libreoffice'],default='auto',help='Auto prioriza Excel desktop no Windows.')
     args=p.parse_args(argv)
     try:
         if args.comando=='criar':
             nomes=[n.strip() for n in args.estabelecimentos.split(',')]
             est=[Estabelecimento(n,args.cnpj if i==0 else '',tipo='Matriz' if i==0 else 'Filial') for i,n in enumerate(nomes)]
-            criar(Config(ano=args.ano,empresa=args.empresa,cnpj=args.cnpj,estabelecimentos=est,regime=args.regime),args.saida,args.exemplo);sincronizar(args.saida);print('Criado:',args.saida)
+            criar(Config(ano=args.ano,empresa=args.empresa,cnpj=args.cnpj,estabelecimentos=est,regime=args.regime),args.saida,args.exemplo);sincronizar(args.saida)
+            if args.recalcular:recalcular_arquivo(args.saida,args.motor)
+            print('Criado:',args.saida)
         elif args.comando=='limpar':limpar(args.arquivo);print('Faixas de entrada limpas; parâmetros preservados.')
         elif args.comando=='sincronizar':sincronizar(args.arquivo);print('Visibilidade sincronizada com o regime; entradas preservadas.')
-        else:raise SystemExit(validar(args.arquivo))
+        elif args.comando=='recalcular':recalcular_arquivo(args.arquivo,args.motor);print('Resultados recalculados e salvos:',args.arquivo)
+        else:raise SystemExit(validar(args.arquivo,args.motor))
     except (ValueError,RuntimeError,OSError,subprocess.TimeoutExpired) as exc:p.exit(2,str(exc)+'\n')

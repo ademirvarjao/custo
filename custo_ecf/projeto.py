@@ -12,7 +12,7 @@ def criar(cfg,saida,exemplo=False):
     slugs=[slugify(e.nome) for e in cfg.estabelecimentos]
     if not slugs or len(slugs)>10 or any(not s for s in slugs) or len(set(slugs))!=len(slugs):raise ValueError('Informe de 1 a 10 estabelecimentos com identificadores distintos (até 12 caracteres após normalização).')
     if not 1900<cfg.ano<9998:raise ValueError('Ano-base fora do intervalo suportado.')
-    wb=Workbook();wb.remove(wb.active);wb.calculation=CalcProperties(calcId=0,fullCalcOnLoad=True,forceFullCalc=True)
+    wb=Workbook();wb.remove(wb.active);wb.calculation=CalcProperties(calcId=0,calcMode='auto',fullCalcOnLoad=True,forceFullCalc=True,calcOnSave=True)
     ctx=dict(slugs=slugs,est_rows={},limpar=[],exemplo=exemplo)
     # Painel precede Verificacoes, que cria auxiliares de verificação no Painel.
     for mod in MODULOS:importlib.import_module('.abas.'+mod,'custo_ecf').gerar(wb,cfg,ctx)

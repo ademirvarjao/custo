@@ -25,7 +25,7 @@ def gerar(wb,cfg,ctx):
 '2. Mensalmente preencha Entradas_DRE e Entradas_Estoque por estabelecimento. Valores em reais; percentual como 60%, nunca 60.',
 '3. Registre transferências apenas em Transferencias e ajustes fiscais em Lancamentos_LALUR. Entradas não são fatos fiscais automaticamente dedutíveis.',
 '4. Concilie inventário físico, revise Verificacoes, DRE_Consolidado e apuração do regime escolhido. Informe retenções, incentivos e pagamentos efetivos nas linhas 32–38 de Entradas_DRE.',
-'5. Recalcule no Excel ou LibreOffice. O openpyxl grava fórmulas, não calcula resultados. validar exige LibreOffice instalado.',
+'5. Recalcule no Excel ou LibreOffice. O openpyxl grava fórmulas, não calcula resultados. validar prioriza Microsoft Excel desktop no Windows; LibreOffice é alternativa. Use --motor excel para exigir o Excel.',
 'Legenda: verde #C6E0B4 = entrada desbloqueada; branco = cálculo protegido; azul-escuro = título; vermelho = negativo.',
 'Limpar: apaga somente faixas nomeadas Entrada_*. Parâmetros e cadastros não são apagados. Inventários opcionais voltam a ficar em branco.',
 'Premissas e itens a confirmar com o contador:']+PREMISSAS
