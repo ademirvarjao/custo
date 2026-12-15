@@ -46,8 +46,17 @@ def caminho_xlsx(valor, existente=False):
 
 def backup(arquivo):
     p = caminho_xlsx(arquivo, existente=True)
-    destino = p.with_name(f'{p.stem}.backup-{datetime.now():%Y%m%d-%H%M%S-%f}{p.suffix}')
-    shutil.copy2(p, destino)
+    # Timestamp sozinho pode se repetir na resolução do relógio do Windows.
+    # mkstemp reserva um nome exclusivo, sem sobrescrever backup anterior.
+    import tempfile
+    descritor, nome = tempfile.mkstemp(dir=p.parent, prefix=f'{p.stem}.backup-{datetime.now():%Y%m%d-%H%M%S-%f}-', suffix=p.suffix)
+    os.close(descritor)
+    destino = Path(nome)
+    try:
+        shutil.copy2(p, destino)
+    except Exception:
+        destino.unlink(missing_ok=True)
+        raise
     return destino
 
 

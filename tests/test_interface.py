@@ -38,3 +38,13 @@ def test_caminhos_e_backups_unicos(tmp_path):
     p=tmp_path/'x.xlsx';p.write_bytes(b'original')
     a,b=backup(p),backup(p)
     assert a!=b and a.read_bytes()==b.read_bytes()==b'original'
+
+
+def test_backups_unicos_com_relogio_congelado(tmp_path,monkeypatch):
+    from datetime import datetime
+    from types import SimpleNamespace
+    import custo_ecf.interface as interface
+    monkeypatch.setattr(interface,'datetime',SimpleNamespace(now=lambda:datetime(2026,1,1,12,0,0)))
+    p=tmp_path/'x.xlsx';p.write_bytes(b'primeiro')
+    a=backup(p);p.write_bytes(b'segundo');b=backup(p)
+    assert a!=b and a.read_bytes()==b'primeiro' and b.read_bytes()==b'segundo'
