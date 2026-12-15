@@ -20,7 +20,7 @@ class Editor(ttk.Frame):
         for atributo,texto,comando in [('botao_carregar','Carregar…',self.escolher),('botao_salvar','Salvar preenchimento',self.salvar),('botao_recarregar','Recarregar',self.recarregar),('botao_visual','Atualizar apresentação',self.atualizar_visual),('botao_moeda','Moeda e câmbio…',self.abrir_moeda)]:
             b=ttk.Button(barra,text=texto,command=comando);barra.adicionar(b);setattr(self,atributo,b);self.botoes.append(b)
         self.rotulos=[]
-        pathlabel=ttk.Label(self,textvariable=self.caminho,wraplength=1000);pathlabel.grid(row=1,column=0,sticky='ew',pady=2);self.rotulos.append(pathlabel)
+        pathlabel=ttk.Label(self,textvariable=self.caminho,wraplength=1000);pathlabel.grid(row=1,column=0,sticky='ew',pady=2);self.rotulos.append(pathlabel);self.rotulo_caminho=pathlabel
         linha=ttk.Frame(self);linha.grid(row=2,column=0,sticky='ew',pady=3);linha.columnconfigure(1,weight=3);linha.columnconfigure(3,weight=1)
         ttk.Label(linha,text='Grupo:').grid(row=0,column=0,sticky='w')
         self.combo=ttk.Combobox(linha,textvariable=self.aba,state='readonly',width=26);self.combo.grid(row=0,column=1,sticky='ew',padx=5)
@@ -44,7 +44,7 @@ class Editor(ttk.Frame):
         ferramentas=BarraResponsiva(self);ferramentas.grid(row=6,column=0,sticky='ew',pady=2)
         for atributo,texto,comando in [('botao_colar','Colar tabela',self.colar),('botao_padrao','Padrão de custo',self.padrao),('botao_reforma','Preparar reforma…',self.preparar_reforma)]:
             b=ttk.Button(ferramentas,text=texto,command=comando);ferramentas.adicionar(b);setattr(self,atributo,b);self.botoes.append(b)
-        dica=ttk.Label(self,text='Datas: dd/mm/aaaa • Percentuais: 60% • Moeda escolhida: veja resumo. Amarelo = não salvo.',wraplength=1000);dica.grid(row=7,column=0,sticky='ew');self.rotulos.append(dica)
+        dica=ttk.Label(self,text='Datas: dd/mm/aaaa • Percentuais: 60% • Moeda escolhida: veja resumo. Amarelo = não salvo.',wraplength=1000);dica.grid(row=7,column=0,sticky='ew');self.rotulos.append(dica);self.rotulo_dica=dica
         resumo=ttk.Label(self,textvariable=self.resumo,wraplength=1000);resumo.grid(row=8,column=0,sticky='ew');self.rotulos.append(resumo)
         self.bind('<Configure>',self.redimensionar)
         app.acoes.extend(self.botoes)
@@ -52,6 +52,9 @@ class Editor(ttk.Frame):
     def redimensionar(self,event=None):
         largura=max(200,self.winfo_width()-25)
         for label in self.rotulos:label.configure(wraplength=largura)
+        for label in (self.rotulo_caminho,self.rotulo_dica):
+            if self.winfo_height()<500:label.grid_remove()
+            else:label.grid()
 
     def abrir_moeda(self):
         if not self.modelo or self.app.ocupado or not self.aplicar():return

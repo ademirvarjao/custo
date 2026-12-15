@@ -14,12 +14,14 @@ class BarraResponsiva(ttk.Frame):
         self._agendado=self.after(40,self.organizar)
     def organizar(self):
         self._agendado=None
-        largura=max(self.winfo_width(),100);x=0;linha=0;col=0
+        largura=max(self.winfo_width(),100);x=0;y=0;altura=0
         for item in self.itens:
-            tamanho=item.winfo_reqwidth()+8
-            if x and x+tamanho>largura:linha+=1;x=0;col=0
-            item.grid(row=linha,column=col,sticky='w',padx=(0,8),pady=3)
-            x+=tamanho;col+=1
+            w=item.winfo_reqwidth();h=item.winfo_reqheight()
+            if x and x+w>largura:y+=altura+5;x=0;altura=0
+            item.place(x=x,y=y,width=w,height=h)
+            x+=w+8;altura=max(altura,h)
+        self.configure(height=y+altura+3)
+
 
 
 class FormularioRolavel(ttk.Frame):

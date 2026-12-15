@@ -3,6 +3,7 @@ import argparse
 import json
 from pathlib import Path
 import time
+import traceback
 
 
 def main(argv=None):
@@ -59,11 +60,11 @@ def main(argv=None):
                 etapas.append('Planilha criada; editor aberto automaticamente')
                 if app.relatorio_visivel:app.alternar_relatorio()
                 root.geometry('800x600');root.update_idletasks()
-                assert app.editor.tree.winfo_height()>60
+                assert app.editor.tree.winfo_height()>60, f'Grade pequena: {app.editor.tree.winfo_width()}x{app.editor.tree.winfo_height()}, editor {app.editor.winfo_width()}x{app.editor.winfo_height()}'
                 app.editor.botao_moeda.invoke()
                 janela,codigo,taxa,botao=app.editor.dialogo_moeda
                 codigo.set('USD');taxa.set('5,000000');botao.invoke()
-                assert app.editor.modelo.valor_exibido('Entradas_DRE_MATRIZ','B6')=='10.000,00'
+                assert app.editor.modelo.valor_exibido('Entradas_DRE_MATRIZ','B6')=='10.000,00', repr(app.editor.modelo.valor_exibido('Entradas_DRE_MATRIZ','B6'))
                 digitar('Entradas_DRE_MATRIZ','B6','12.000,00')
                 assert app.editor.modelo.wb['Entradas_DRE_MATRIZ']['B6'].value==60000
                 app.editor.botao_moeda.invoke()
@@ -145,7 +146,7 @@ def main(argv=None):
             fase+=1
             root.after(100,tick)
         except Exception as exc:
-            falhas.append(repr(exc))
+            falhas.append(traceback.format_exc())
             root.destroy()
     root.after(300,tick);root.mainloop()
     (pasta/'resultado-interface.json').write_text(json.dumps({'etapas':etapas,'falhas':falhas},ensure_ascii=False,indent=2),encoding='utf-8')
