@@ -1,4 +1,5 @@
 import argparse
+import os
 import shutil
 import subprocess
 import tempfile
@@ -37,8 +38,26 @@ def sincronizar(arquivo):
             ws.row_dimensions[38].hidden=valor_nome(wb,'CBS_IBS')!='Sim'
     wb.save(arquivo)
 
-def recalcular(arquivo,destino):
+def localizar_libreoffice():
+    """Procura no PATH, em override explícito e nas instalações padrão."""
+    override=os.environ.get('CUSTO_ECF_LIBREOFFICE')
+    if override:
+        candidato=shutil.which(override) or (override if Path(override).is_file() else None)
+        if not candidato:raise RuntimeError('CUSTO_ECF_LIBREOFFICE aponta para um executável inexistente.')
+        return candidato
     exe=shutil.which('libreoffice') or shutil.which('soffice')
+    if exe:return exe
+    candidatos=[]
+    if os.name=='nt':
+        for variavel in ('ProgramFiles','ProgramW6432','ProgramFiles(x86)'):
+            base=os.environ.get(variavel)
+            if base:
+                candidatos.extend(Path(base)/'LibreOffice'/'program'/n for n in ('soffice.com','soffice.exe'))
+    candidatos.append(Path('/Applications/LibreOffice.app/Contents/MacOS/soffice'))
+    return next((str(p) for p in candidatos if p.is_file()),None)
+
+def recalcular(arquivo,destino):
+    exe=localizar_libreoffice()
     if not exe:raise RuntimeError('LibreOffice não encontrado. Instale o LibreOffice Calc e adicione libreoffice/soffice ao PATH. Validação de resultados NÃO executada.')
     with tempfile.TemporaryDirectory(prefix='custo-ecf-perfil-') as perfil:
         cmd=[exe,f'-env:UserInstallation={Path(perfil).as_uri()}','--headless','--convert-to','xlsx','--outdir',str(destino),str(Path(arquivo).resolve())]

@@ -82,3 +82,16 @@ A geração via openpyxl **não calcula fórmulas nem grava caches calculados**.
 - Transferências são a custo e sem lucro interno; outros tratamentos exigem adaptação. Inventário, PIS, Cofins, ICMS e IPI são controles gerenciais por CNPJ, não escrituração fiscal completa nem conciliação de declarações.
 - CBS/IBS: campos opcionais **informativos**, desligados por padrão, sem cálculo automático de tributos/creditamento. Confirmar transição em 2026.
 - A proteção sem senha evita edição acidental; não é medida de segurança. O arquivo é editável e deve ser revisado pelo contador antes de qualquer recolhimento.
+
+## Executáveis para Windows e Linux
+
+Os executáveis são publicados nos **Releases** do GitHub pelo workflow `Publicar executáveis`, somente depois de compilar e testar os binários nos dois sistemas, incluindo recálculo com LibreOffice. Não precisam de Python instalado. Veja [LEIA-ME-EXECUTAVEL.md](LEIA-ME-EXECUTAVEL.md) para download, comandos e dependência externa do comando `validar`.
+
+Compilação local (no sistema operacional de destino):
+
+```sh
+pip install -r requirements.txt -e . pyinstaller==6.19.0
+python -m PyInstaller --noconfirm --clean --onefile --name custo-ecf --collect-submodules custo_ecf executavel.py
+python scripts/testar_executavel.py dist/custo-ecf --com-libreoffice
+# Windows: dist/custo-ecf.exe
+```
