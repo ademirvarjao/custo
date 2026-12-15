@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=65"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "custo-ecf"
+version = "0.1.0"
+description = "Geração de planilha de custo gerencial e apoio à ECF"
+requires-python = ">=3.11"
+dependencies = ["openpyxl>=3.1.5,<4"]
+
+[project.scripts]
+custo-ecf = "custo_ecf.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["custo_ecf*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

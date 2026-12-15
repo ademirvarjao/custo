@@ -1,1 +1,84 @@
-# custo
+# Custo mensal e apoio à ECF — Python 3.11+
+
+Gera `.xlsx` sem macro, em português, com entradas por estabelecimento, custo por margem, estoque, DRE consolidada e apuração centralizada de IRPJ/CSLL. **Ferramenta de apoio gerencial: não substitui escrituração, inventário, revisão fiscal nem gera o arquivo digital da ECF.**
+
+## Instalação e comandos
+
+```sh
+python -m venv .venv
+# Linux/macOS
+. .venv/bin/activate
+# Windows: .venv\Scripts\activate
+pip install -r requirements.txt -e .
+
+python -m custo_ecf criar --ano 2026 --empresa "Nome" \
+  --cnpj 00.000.000/0000-00 --estabelecimentos matriz --saida branco.xlsx
+python -m custo_ecf criar --ano 2026 --empresa "EXEMPLO FICTÍCIO" \
+  --cnpj 00.000.000/0000-00 --estabelecimentos matriz,filial1,filial2 \
+  --saida exemplo.xlsx --exemplo
+python -m custo_ecf limpar exemplo.xlsx
+python -m custo_ecf validar branco.xlsx
+```
+
+Também há o executável `custo-ecf` após instalação. Para gerar no regime anual, acrescente `--regime "Anual com estimativa mensal"`.
+
+**Faça uma cópia antes de limpar.** `limpar` sobrescreve somente faixas nomeadas `Entrada_*`: números voltam a zero, tabelas livres e inventários físicos voltam a vazio. Não altera parâmetros, cadastros, estoques iniciais, feriados, fórmulas de cálculo, estilos ou gráficos. Percentuais mensais nas entradas são zerados, inclusive os que inicialmente referenciavam o padrão cadastrado.
+
+## Como preencher mês a mês
+
+1. Em **Parametros**, revise empresa, ano, CNPJs/UF, período de atividade, estoques iniciais por CNPJ, percentuais padrão, prejuízo fiscal e base negativa separados, retenções iniciais, alíquotas, feriados e regime. Os CNPJs das filiais ficam vazios para preenchimento; não são inventados.
+2. Nas células **verdes** de `Entradas_DRE_*`, digite receitas, cancelamentos, impostos, percentuais e demais custos. Use `60%`, não `60`. Informe despesas e receitas financeiras separadamente. Retenções e pagamentos efetivos ficam nas linhas 32–36. Não digite totais nas abas de cálculo.
+3. Preencha `Entradas_Estoque_*` por CNPJ e por segmento. Créditos tributários reduzem o estoque neste modelo: confirme o tratamento contábil aplicável. Ajuste de inventário admite sinal. **Inventário físico vazio não é inventário zero.**
+4. Havendo filiais, registre cada transferência **uma única vez**, a custo contábil e sem margem, em `Transferencias`; não a repita como receita/compra nas entradas. O modelo registra e elimina receita/custo internos e conserva a movimentação de estoque. ICMS destacado é informativo: conferir créditos efetivos separadamente.
+5. `Rateio_Matriz` redistribui somente despesas administrativas **já lançadas** na matriz. Receita/custo para rateio usam valores gerenciais do estabelecimento, antes das eliminações. A soma do resultado não muda.
+6. Registre adições/exclusões na Parte A, com data, tributo e tipo. Confira conciliação, verificações e DRE consolidada antes da apuração. O piso de custo, divergências e retenções excedentes exigem revisão; o saldo de retenção excedente não é perdido.
+7. No anual, informe estimativas **efetivamente pagas**, não apenas calculadas. Suspensão usa pagamentos anteriores e retenções acumuladas; ajuste anual usa pagamentos do ano e Selic informada.
+8. Recalcule e salve no Excel ou LibreOffice. Execute `validar` para comparar com o motor Python.
+
+## Troca de regime sem macro
+
+Altere `Regime` em Parametros, salve e rode:
+
+```sh
+python -m custo_ecf sincronizar arquivo.xlsx
+```
+
+Isso sincroniza a visibilidade das abas de apuração, recolhimento, opção de cotas e campos informativos CBS/IBS. **Entradas não são apagadas.** Sem macro, o Excel não pode ocultar abas automaticamente ao editar uma célula. Alternativamente, reexiba a aba mensal manualmente: todas as fórmulas de tributos são condicionadas ao regime. No anual, a apuração trimestral fica zerada; no trimestral, a estimativa e ajuste anual ficam zerados. A DRE consolidada é a fonte única dos tributos centrais.
+
+## Validação e testes
+
+Instale **LibreOffice Calc** separadamente, com `libreoffice` ou `soffice` no `PATH`.
+
+```sh
+python -m pytest -v
+python -m custo_ecf validar entregas/custo_ecf_2026_branco.xlsx
+python -m custo_ecf validar entregas/custo_ecf_2026_exemplo.xlsx
+```
+
+`validar` cria cópia temporária, usa perfil isolado do LibreOffice headless, lê caches recalculados, procura erros de fórmula em **todas** as abas e compara custo, saldo de estoque, transferências, resultado consolidado, tributos trimestrais, estimativas, suspensão, ajuste anual e Parte B com `motor.py`. Tolerância monetária: R$ 0,01. Imprime a lista de Verificacoes. Não modifica o original. Código de saída: **0** aprovado, **1** divergências/pendências, **2** falha de execução ou LibreOffice ausente. A verificação não prova conformidade fiscal nem compara todas as células acessórias de gráficos/estilos.
+
+A geração via openpyxl **não calcula fórmulas nem grava caches calculados**. Os arquivos entregues precisam ser abertos/recalculados em um aplicativo compatível antes de leitores `data_only` mostrarem resultados. Neste ambiente o LibreOffice não estava instalado; testes de integração foram explicitamente pulados, não aprovados. Consulte `entregas/resultado_testes.txt`. O workflow `.github/workflows/testes.yml` instala LibreOffice no Ubuntu para executar também a integração quando houver execução no GitHub; esse workflow não foi executado nesta entrega.
+
+## Organização
+
+- `config.py`: dataclasses dos parâmetros e estabelecimentos.
+- `layout.py`: coordenadas centrais de meses, segmentos, custo, estoque, DRE e apuração.
+- `abas/`: módulo por aba e funções comuns de fórmulas e nomes definidos.
+- `motor.py`: funções puras, sem dependência de Excel.
+- `formatos.py`: estilos, proteção sem senha e validações com mensagem em português.
+- `projeto.py`: montagem, ordem de abas e centralização de constantes numéricas em Parametros.
+- `cli.py`, `validacao.py`: comandos, recálculo e comparação independente.
+- `tests/`: testes unitários, estruturais e integração condicional com LibreOffice.
+
+## Limites e premissas a revisar
+
+- Até **10 estabelecimentos** e **200 lançamentos** por tabela. Nomes normalizados para sufixos de até 12 caracteres; colisões são rejeitadas. Não renomeie abas nem expanda tabelas sem revisar faixas nomeadas.
+- Custo por margem é estimativa; a aceitação fiscal precisa de confirmação. Serviços usam estoque de consumo. Demais custos não baixam estoque.
+- Incentivo padrão compõe receita bruta. Rateio informado é por pesos normalizados; denominador zero gera zero e pendência se houver valor não rateado. Incentivo fora da receita bruta é mostrado em outras receitas.
+- Compensação limitada ao saldo disponível e a 30% do lucro positivo. IRPJ e CSLL mantêm controles próprios. Incentivo dedutível é limitado ao percentual parametrizado do IRPJ normal; confirmar benefício efetivamente aplicável.
+- Meses do adicional contam meses-calendário abrangidos pela atividade. Entradas fora do período de atividade não são automaticamente excluídas: não as lance. Confirmar regra de início/encerramento em mês incompleto.
+- Presunções padrão não são universais: 8%/12% para produtos e mercadorias e 32%/32% para serviços. Confirmar atividade, base da receita, suspensão/redução e adicional na estimativa.
+- Confirmar DARF, limites de parcelamento e juros. Selic das cotas deve ser a taxa total aplicável informada, incluindo acréscimos legais. Não há consulta automática a feriados ou Selic. Códigos de estimativa também exigem confirmação.
+- Transferências são a custo e sem lucro interno; outros tratamentos exigem adaptação. Inventário, PIS, Cofins, ICMS e IPI são controles gerenciais por CNPJ, não escrituração fiscal completa nem conciliação de declarações.
+- CBS/IBS: campos opcionais **informativos**, desligados por padrão, sem cálculo automático de tributos/creditamento. Confirmar transição em 2026.
+- A proteção sem senha evita edição acidental; não é medida de segurança. O arquivo é editável e deve ser revisado pelo contador antes de qualquer recolhimento.
