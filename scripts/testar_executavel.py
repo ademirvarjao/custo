@@ -16,12 +16,15 @@ def main():
             arquivo=Path(temp)/('exemplo.xlsx' if exemplo else 'branco.xlsx')
             run('criar','--empresa','EXEMPLO — teste do executável','--cnpj','00.000.000/0000-00','--estabelecimentos','matriz,filial1,filial2','--saida',str(arquivo),*(['--exemplo'] if exemplo else []))
             assert arquivo.is_file()
-            if args.com_libreoffice:run('validar',str(arquivo))
+            if args.com_libreoffice:run('validar',str(arquivo),'--motor','libreoffice')
             wb=load_workbook(arquivo)
             aba,coord=next(wb.defined_names['Regime'].destinations)
             wb[aba][coord]='Anual com estimativa mensal';wb.save(arquivo)
             run('sincronizar',str(arquivo))
-            if args.com_libreoffice:run('validar',str(arquivo))
+            if args.com_libreoffice:run('validar',str(arquivo),'--motor','libreoffice')
+            if args.com_libreoffice:
+                run('recalcular',str(arquivo),'--motor','libreoffice')
+                assert load_workbook(arquivo,data_only=True)['Verificacoes']['E5'].value=='OK'
             run('limpar',str(arquivo))
             wb=load_workbook(arquivo)
             assert wb['Entradas_DRE_MATRIZ']['B6'].value==0

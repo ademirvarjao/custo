@@ -2,6 +2,28 @@
 
 Gera `.xlsx` sem macro, em português, com entradas por estabelecimento, custo por margem, estoque, DRE consolidada e apuração centralizada de IRPJ/CSLL. **Ferramenta de apoio gerencial: não substitui escrituração, inventário, revisão fiscal nem gera o arquivo digital da ECF.**
 
+## Microsoft Excel como aplicativo principal
+
+A planilha `.xlsx` usa fórmulas compatíveis com **Microsoft Excel 2016+ desktop**, inclusive Microsoft 365, sem macros. O arquivo é gravado com cálculo automático, recálculo completo ao abrir e cálculo ao salvar. Não exige fórmulas traduzidas: o Excel apresenta as funções conforme o idioma instalado.
+
+No **Windows**, o modo padrão `--motor auto` prioriza o **Excel desktop instalado e ativado**, via automação COM em uma instância própria. Quando o Excel não está registrado, usa LibreOffice se disponível. Falhas de abertura/ativação do Excel são informadas sem troca silenciosa de aplicativo. Excel Online, visualizadores e Excel para macOS não oferecem essa integração COM; os arquivos continuam podendo ser abertos neles, mas a automação principal exige Windows desktop.
+
+```powershell
+custo-ecf.exe criar --ano 2026 --empresa "Minha empresa" --cnpj "00.000.000/0000-00" --saida custo.xlsx --recalcular --motor excel
+custo-ecf.exe validar custo.xlsx --motor excel
+custo-ecf.exe recalcular custo.xlsx --motor excel
+```
+
+- `criar --recalcular`: gera e salva também os resultados calculados, usando o motor escolhido.
+- `validar`: recalcula uma **cópia temporária**, compara com o motor Python e não modifica o original.
+- `recalcular`: atualiza os resultados em cache do **arquivo original**, substituindo-o apenas depois do sucesso. Feche a planilha no Excel antes desse comando e mantenha uma cópia de segurança.
+- `--motor libreoffice`: força a alternativa, mesmo com Excel instalado.
+- `criar` sem `--recalcular`, `limpar` e `sincronizar` não precisam de aplicativos de planilha instalados. Limpar/sincronizar invalidam caches; recalcule depois.
+
+A integração usa Windows PowerShell, já incluído no Windows, sem pywin32 nem alteração da política de execução. Macros, eventos e atualização de links são desativados na cópia temporária. A instância criada é encerrada ao terminar; o programa não se anexa às planilhas abertas do usuário. Não é indicada automação do Excel em servidor sem sessão de usuário.
+
+**Cobertura de testes:** seleção automática, prioridade, erros e contrato da automação Excel são testados com mocks; testes nativos Excel são opt-in em máquina Windows com licença (`$env:CUSTO_ECF_TESTAR_EXCEL="1"; python -m pytest tests/test_recalculo.py -v`). Os runners públicos do GitHub não têm Excel licenciado: a aprovação de CI com LibreOffice não certifica execução no Microsoft Excel.
+
 ## Instalação e comandos
 
 ```sh
@@ -33,7 +55,7 @@ Também há o executável `custo-ecf` após instalação. Para gerar no regime a
 5. `Rateio_Matriz` redistribui somente despesas administrativas **já lançadas** na matriz. Receita/custo para rateio usam valores gerenciais do estabelecimento, antes das eliminações. A soma do resultado não muda.
 6. Registre adições/exclusões na Parte A, com data, tributo e tipo. Confira conciliação, verificações e DRE consolidada antes da apuração. O piso de custo, divergências e retenções excedentes exigem revisão; o saldo de retenção excedente não é perdido.
 7. No anual, informe estimativas **efetivamente pagas**, não apenas calculadas. Suspensão usa pagamentos anteriores e retenções acumuladas; ajuste anual usa pagamentos do ano e Selic informada.
-8. Recalcule e salve no Excel ou LibreOffice. Execute `validar` para comparar com o motor Python.
+8. Recalcule e salve preferencialmente no Microsoft Excel, ou use LibreOffice como alternativa. Execute `validar` para comparar com o motor Python.
 
 ## Troca de regime sem macro
 
@@ -47,7 +69,7 @@ Isso sincroniza a visibilidade das abas de apuração, recolhimento, opção de 
 
 ## Validação e testes
 
-Instale **LibreOffice Calc** separadamente, com `libreoffice` ou `soffice` no `PATH`.
+No Windows, instale e ative **Microsoft Excel desktop 2016+** para o motor principal. Como alternativa, instale **LibreOffice Calc**, detectado no PATH ou nas instalações padrão.
 
 ```sh
 python -m pytest -v
@@ -55,9 +77,9 @@ python -m custo_ecf validar entregas/custo_ecf_2026_branco.xlsx
 python -m custo_ecf validar entregas/custo_ecf_2026_exemplo.xlsx
 ```
 
-`validar` cria cópia temporária, usa perfil isolado do LibreOffice headless, lê caches recalculados, procura erros de fórmula em **todas** as abas e compara custo, saldo de estoque, transferências, resultado consolidado, tributos trimestrais, estimativas, suspensão, ajuste anual e Parte B com `motor.py`. Tolerância monetária: R$ 0,01. Imprime a lista de Verificacoes. Não modifica o original. Código de saída: **0** aprovado, **1** divergências/pendências, **2** falha de execução ou LibreOffice ausente. A verificação não prova conformidade fiscal nem compara todas as células acessórias de gráficos/estilos.
+`validar` cria cópia temporária, usa Excel desktop em instância própria (prioritário no Windows) ou perfil isolado do LibreOffice headless, lê caches recalculados, procura erros de fórmula em **todas** as abas e compara custo, saldo de estoque, transferências, resultado consolidado, tributos trimestrais, estimativas, suspensão, ajuste anual e Parte B com `motor.py`. Tolerância monetária: R$ 0,01. Imprime a lista de Verificacoes. Não modifica o original. Código de saída: **0** aprovado, **1** divergências/pendências, **2** falha de execução ou aplicativo de recálculo indisponível. A verificação não prova conformidade fiscal nem compara todas as células acessórias de gráficos/estilos.
 
-A geração via openpyxl **não calcula fórmulas nem grava caches calculados**. Os arquivos entregues precisam ser abertos/recalculados em um aplicativo compatível antes de leitores `data_only` mostrarem resultados. Neste ambiente o LibreOffice não estava instalado; testes de integração foram explicitamente pulados, não aprovados. Consulte `entregas/resultado_testes.txt`. O workflow `.github/workflows/testes.yml` instala LibreOffice no Ubuntu para executar também a integração quando houver execução no GitHub; esse workflow não foi executado nesta entrega.
+A geração via openpyxl **não calcula fórmulas nem grava caches calculados**. Os arquivos entregues precisam ser abertos/recalculados em um aplicativo compatível antes de leitores `data_only` mostrarem resultados. Neste ambiente o LibreOffice não estava instalado; testes de integração foram explicitamente pulados, não aprovados. Consulte `entregas/resultado_testes.txt`. O workflow `.github/workflows/testes.yml` instala LibreOffice no Ubuntu. As execuções anteriores passaram no GitHub com LibreOffice; isso não comprova execução no Excel desktop.
 
 ## Organização
 
@@ -67,7 +89,7 @@ A geração via openpyxl **não calcula fórmulas nem grava caches calculados**.
 - `motor.py`: funções puras, sem dependência de Excel.
 - `formatos.py`: estilos, proteção sem senha e validações com mensagem em português.
 - `projeto.py`: montagem, ordem de abas e centralização de constantes numéricas em Parametros.
-- `cli.py`, `validacao.py`: comandos, recálculo e comparação independente.
+- `cli.py`, `recalculo.py`, `validacao.py`: comandos, integração prioritária com Excel desktop, alternativa LibreOffice e comparação independente.
 - `tests/`: testes unitários, estruturais e integração condicional com LibreOffice.
 
 ## Limites e premissas a revisar

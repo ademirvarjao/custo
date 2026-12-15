@@ -3,6 +3,10 @@ on:
   push:
     paths:
       - .github/workflows/executaveis.yml
+      - custo_ecf/**
+      - executavel.py
+      - scripts/testar_executavel.py
+      - LEIA-ME-EXECUTAVEL.md
   workflow_dispatch:
 permissions:
   contents: read
@@ -37,7 +41,7 @@ jobs:
         run: python -m pytest -v
       - name: Compilar com dependências e módulos dinâmicos
         run: python -m PyInstaller --noconfirm --clean --onefile --name custo-ecf --collect-submodules custo_ecf executavel.py
-      - name: Testar binário real com LibreOffice
+      - name: Testar binário real (LibreOffice alternativo; Excel exige licença)
         run: python scripts/testar_executavel.py dist/${{ matrix.binario }} --com-libreoffice
       - name: Empacotar distribuição e checksum
         shell: python
